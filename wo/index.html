@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ใบสั่งงานผลิต PSF</title>
+<meta name="theme-color" content="#0f6e56">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--tx:#1f2421;--mut:#6b716c;--bd:#dfe2dc;--ac:#0f6e56;--acbg:#e1f5ee;--wa:#854f0b;--wabg:#faeeda;--ok:#27500a;--okbg:#eaf3de;--in:#0c447c;--inbg:#e6f1fb;--er:#a32d2d;--erbg:#fcebeb}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Sarabun","Noto Sans Thai",system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:70px}
+header{position:sticky;top:0;z-index:5;background:var(--ac);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;margin:0;font-weight:500;flex:1}
+header button{background:transparent;border:0;color:#fff;font-size:15px}
+main{padding:12px;max-width:760px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mut{color:var(--mut);font-size:13px}
+.b{display:inline-block;font-size:12px;padding:1px 8px;border-radius:6px;white-space:nowrap}
+.b-wa{background:var(--wabg);color:var(--wa)}.b-ok{background:var(--okbg);color:var(--ok)}.b-in{background:var(--inbg);color:var(--in)}.b-er{background:var(--erbg);color:var(--er)}.b-gr{background:#eceee9;color:#444}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 2px}
+input,select,textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:var(--tx)}
+textarea{min-height:60px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--tx);cursor:pointer}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+button.sm{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5}
+h2{font-size:16px;margin:4px 0 8px;font-weight:500}
+h3{font-size:14px;margin:12px 0 6px;font-weight:500;color:var(--ac)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--bd);padding:5px 4px;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:500}
+td input,td select{padding:4px 6px;font-size:13px}
+.list .card{cursor:pointer}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:7px 0 5px;font-size:12px;color:var(--mut);text-decoration:none;position:relative}
+nav a.on{color:var(--ac);font-weight:500}
+nav a i{display:block;font-style:normal;font-size:18px}
+nav .dot{position:absolute;top:3px;left:55%;background:var(--er);color:#fff;border-radius:9px;font-size:11px;padding:0 5px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#1f2421;color:#fff;padding:9px 16px;border-radius:8px;z-index:20;max-width:90%;font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:15;padding:16px}
+.modal .card{width:100%;max-width:380px}
+.pin{letter-spacing:10px;text-align:center;font-size:22px}
+.new{background:#fff8e6}
+.msg{padding:6px 8px;border-radius:8px;margin:4px 0;background:#f1f3ef;font-size:14px}
+.msg.me{background:var(--acbg)}
+.err{color:var(--er);font-size:13px;margin-top:6px}
+.right{margin-left:auto}
+.hide{display:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{background:#f1f3ef;border-radius:8px;padding:8px 10px}
+.stat b{display:block;font-size:19px;font-weight:500;line-height:1.3}
+.stat span{font-size:12px;color:var(--mut)}
+.sec{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--ac);margin:0 0 10px}
+.sec .mut{margin-left:auto;font-weight:400}
+.pc{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.pc-h{font-weight:500}
+.cg{display:grid;gap:4px 12px;align-items:center;margin-top:8px;font-size:14px}
+.cg .h{font-size:12px;color:var(--mut)}
+.cg4{grid-template-columns:70px repeat(3,minmax(0,1fr))}
+.cgB{grid-template-columns:60px 80px minmax(0,1fr) minmax(0,1fr)}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:8px}
+.fg label{margin:0 0 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;border-radius:8px;padding:6px 10px;font-size:13px}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.wa{background:var(--wabg);color:var(--wa)}
+.tA td{padding:4px 3px}.tA select{min-width:70px}.tA input[data-f=denier],.tA input[data-f=cut]{min-width:60px}
+.scroll{overflow-x:auto}
+@media (max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cgB{grid-template-columns:44px 64px minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><h1 id="title">ใบสั่งงานผลิต PSF</h1><span id="who" class="mut" style="color:#d6efe6"></span></header>
+<main id="app"><div class="card">กำลังโหลด…</div></main>
+<nav id="nav" class="hide">
+  <a href="#inbox" data-v="inbox"><i>🔔</i>รอฉัน<span id="dot" class="dot hide"></span></a>
+  <a href="#wo" data-v="wo"><i>📄</i>ใบงาน</a>
+  <a href="#cn" data-v="cn"><i>🔁</i>แจ้งเปลี่ยน</a>
+  <a href="#me" data-v="me"><i>👤</i>ฉัน</a>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ======================= ตั้งค่า =======================
+const APP_VERSION = '1.1.0';
+const SB_URL = 'https://vjobjzbyagodjvazwlgt.supabase.co';
+const SB_KEY = 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82';   // publishable key — ใส่ในหน้าเว็บได้ (สิทธิ์คุมด้วย RLS)
+const TYPES = { FL2: ['SD', 'BK', 'RW'], FL4: ['RW'], FL5: ['RW', 'BK'] };
+const PACKS = ['Bale', 'PP Bag', 'Jumbo Bag'];
+const WO_STATUS = ['รอรับงาน', 'รับงานแล้ว', 'กำลังผลิต', 'ผลิตเสร็จ'];
+const CLOSED = 'ปิด (ยกยอดแล้ว)';
+const CN_LINES = ['FL1', 'FL2', 'FL3', 'FL4', 'FL5'];
+const CN_TOPICS = [['lot', 'Lot', true], ['den', 'Spec — Denier', true], ['cut', 'Spec — Cut (mm)', true], ['oil', 'Oil', true], ['bale', 'จำนวนเบล', false]];
+const CN_STATUS = ['รอรับแจ้ง', 'รับแจ้งแล้ว', 'เปลี่ยนแล้ว'];
+const SIDE = { 'ขาย': 'sale', 'หัวหน้าขาย': 'sale', 'ผลิต': 'prod', 'admin': 'admin' };
+const SLOTS = {
+  WO: { by: ['ผู้สั่งผลิต', ['ขาย', 'หัวหน้าขาย']], appr: ['ผู้อนุมัติ', ['หัวหน้าขาย']], recv: ['ผู้รับงาน', ['ผลิต']] },
+  CN: { by: ['ผู้แจ้ง', ['ขาย', 'หัวหน้าขาย']], recv: ['ผู้รับแจ้ง', ['ผลิต']], op: ['ผู้ดำเนินการเปลี่ยน', ['ผลิต']] }
+};
+
+const sb = supabase.createClient(SB_URL, SB_KEY);
+let ME = null, DB = { wo: [], items: [], sig: [], cn: [], msg: [], reads: [] };
+
+// ======================= ตัวช่วย =======================
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(x) ? x : null; };
+const r3 = x => Math.round(x * 1000) / 1000;
+const fmt = x => x == null || x === '' ? '' : (+x).toLocaleString('th-TH', { maximumFractionDigits: 3 });
+const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const dt = s => s ? new Date(s).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '';
+const side = () => SIDE[ME.role];
+const isSale = () => side() === 'sale' || ME.role === 'admin';
+const isProd = () => side() === 'prod' || ME.role === 'admin';
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+function badge(st) {
+  const c = /รอ/.test(st) ? 'b-wa' : /ปิด/.test(st) ? 'b-gr' : /เสร็จ|เปลี่ยนแล้ว/.test(st) ? 'b-ok' : 'b-in';
+  return '<span class="b ' + c + '">' + esc(st) + '</span>';
+}
+function must(res) { if (res.error) throw new Error(res.error.message); return res.data; }
+async function run(fn) { try { await fn(); } catch (e) { console.error(e); toast('ผิดพลาด: ' + e.message); } }
+const woNo = p => 'WO-' + p.slice(2, 4) + p.slice(5, 7);
+const prevPeriod = p => { let y = +p.slice(0, 4), m = +p.slice(5, 7) - 1; if (!m) { m = 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
+const pkey = x => [x.prod_line, x.type, x.denier, String(x.color_grade || '').toLowerCase(), x.cut].join('|');
+
+// ======================= โหลดข้อมูล =======================
+async function loadAll() {
+  const [wo, items, sig, cn, msg, reads] = await Promise.all([
+    sb.from('work_orders').select('*').order('wo_no', { ascending: false }).order('rev'),
+    sb.from('wo_items').select('*').order('prod_idx'),
+    sb.from('signatures').select('*'),
+    sb.from('change_notices').select('*').order('cn_no', { ascending: false }),
+    sb.from('messages').select('*').order('created_at'),
+    sb.from('message_reads').select('*')
+  ]);
+  DB = { wo: must(wo), items: must(items), sig: must(sig), cn: must(cn), msg: must(msg), reads: must(reads) };
+}
+const latestRev = no => DB.wo.filter(w => w.wo_no === no).sort((a, b) => b.rev - a.rev)[0];
+const latestWOs = () => { const m = {}; DB.wo.forEach(w => { if (!m[w.wo_no] || w.rev > m[w.wo_no].rev) m[w.wo_no] = w; }); return Object.values(m).sort((a, b) => a.wo_no < b.wo_no ? 1 : -1); };
+const sigsOf = (t, no, rev) => { const o = {}; DB.sig.filter(s => s.doc_type === t && s.doc_no === no && s.rev === (rev || 0)).forEach(s => o[s.slot] = s); return o; };
+const itemsOf = id => DB.items.filter(i => i.wo_id === id).sort((a, b) => a.prod_idx - b.prod_idx || String(a.cut).localeCompare(String(b.cut), 'th', { numeric: true }));
+const readBy = (id, name) => DB.reads.some(r => r.message_id === id && r.reader_name === name);
+
+function inbox() {
+  const out = [];
+  latestWOs().forEach(w => {
+    if (w.status === CLOSED) return;
+    const s = sigsOf('WO', w.wo_no, w.rev);
+    if (isProd() && !s.recv) out.push({ k: 'WO', no: w.wo_no, rev: w.rev, t: 'รอรับงาน', title: w.wo_no + ' Rev.' + w.rev, d: w.rev_reason ? 'เหตุผล: ' + w.rev_reason : 'งวด ' + w.period, at: w.sent_at });
+    if ((ME.role === 'หัวหน้าขาย' || ME.role === 'admin') && !s.appr) out.push({ k: 'WO', no: w.wo_no, rev: w.rev, t: 'รออนุมัติ', title: w.wo_no + ' Rev.' + w.rev, d: 'งวด ' + w.period, at: w.sent_at });
+  });
+  if (isProd()) DB.cn.forEach(c => { if (!sigsOf('CN', c.cn_no).recv) out.push({ k: 'CN', no: c.cn_no, t: 'รอรับแจ้ง', title: c.cn_no + ' (' + c.prod_line + ')', d: cnSummary(c), at: c.sent_at }); });
+  DB.msg.forEach(m => {
+    const ms = SIDE[m.sender_role] || 'sale';
+    if (m.sender_name !== ME.name && ms !== side() && !readBy(m.id, ME.name))
+      out.push({ k: m.doc_type, no: m.doc_no, t: 'ข้อความ', title: m.doc_no, d: m.sender_name + ': ' + m.body, at: m.created_at });
+  });
+  return out.sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
+}
+const cnSummary = c => CN_TOPICS.filter(([k]) => (c.changes[k] || {}).on).map(([k, t, o]) => t + ' ' + (o && c.changes[k].old ? c.changes[k].old + ' → ' : '') + (c.changes[k].nw || '')).join(' · ');
+
+// ======================= เข้าสู่ระบบ =======================
+async function showLogin(msg) {
+  $('#nav').classList.add('hide'); $('#who').textContent = '';
+  const list = must(await sb.rpc('login_list'));
+  $('#app').innerHTML = `<div class="card" style="max-width:360px;margin:30px auto">
+    <h2>เข้าสู่ระบบ</h2>
+    <label>ชื่อ</label><select id="lname"><option value="">— เลือกชื่อ —</option>${list.map(u => `<option value="${esc(u.email)}">${esc(u.name)} (${esc(u.role)})</option>`).join('')}</select>
+    <label>PIN 6 หลัก</label><input id="lpin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+    <div class="err" id="lerr">${esc(msg || '')}</div>
+    <button class="pri" style="width:100%;margin-top:10px" id="lbtn">เข้าสู่ระบบ</button>
+    <p class="mut" style="text-align:center;margin-top:12px">v${APP_VERSION} · ติดตั้งลงมือถือ: เมนูเบราว์เซอร์ → เพิ่มลงหน้าจอหลัก</p></div>`;
+  const go = () => run(async () => {
+    const email = $('#lname').value, pin = $('#lpin').value.trim();
+    if (!email) return $('#lerr').textContent = 'เลือกชื่อก่อน';
+    if (!/^\d{6}$/.test(pin)) return $('#lerr').textContent = 'PIN ต้องเป็นตัวเลข 6 หลัก';
+    $('#lbtn').disabled = true;
+    const { error } = await sb.auth.signInWithPassword({ email, password: pin });
+    $('#lbtn').disabled = false;
+    if (error) return $('#lerr').textContent = /rate|many/i.test(error.message) ? 'ลองผิดหลายครั้ง — รอสักครู่แล้วลองใหม่' : 'ชื่อหรือ PIN ไม่ถูกต้อง';
+    await start();
+  });
+  $('#lbtn').onclick = go; $('#lpin').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return showLogin();
+  const me = (await sb.from('users').select('*').eq('id', session.user.id)).data;
+  if (!me || !me[0] || !me[0].active) { await sb.auth.signOut(); return showLogin('บัญชีนี้ยังไม่เปิดใช้งาน'); }
+  ME = Object.assign(me[0], { email: session.user.email });
+  $('#who').textContent = ME.name + ' · ' + ME.role;
+  $('#nav').classList.remove('hide');
+  await loadAll();
+  subscribe();
+  route();
+}
+
+// ======================= realtime =======================
+let CH = null, reloadT = null;
+function subscribe() {
+  if (CH) return;
+  CH = sb.channel('psf-wo');
+  ['work_orders', 'change_notices', 'messages', 'signatures'].forEach(t =>
+    CH.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
+      clearTimeout(reloadT);
+      reloadT = setTimeout(() => run(async () => {
+        const before = inbox().length;
+        await loadAll();
+        const n = inbox().length;
+        if (n > before) { toast('มีงานใหม่รอคุณ (' + n + ')'); try { navigator.vibrate && navigator.vibrate(200); } catch (e) {} }
+        if (!document.querySelector('.editing')) route(); else setDot();
+      }), 600);
+    }));
+  CH.subscribe();
+}
+function setDot() { const n = inbox().length; $('#dot').textContent = n; $('#dot').classList.toggle('hide', !n); document.title = (n ? '(' + n + ') ' : '') + 'ใบสั่งงานผลิต PSF'; }
+
+// ======================= router =======================
+window.onhashchange = () => ME && route();
+function route() {
+  setDot();
+  const [v, a, b] = (location.hash.slice(1) || 'inbox').split('/').map(decodeURIComponent);
+  document.querySelectorAll('nav a').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+  window.scrollTo(0, 0);
+  if (v === 'wo' && a) return viewWO(a, b);
+  if (v === 'wo') return listWO();
+  if (v === 'cn' && a) return viewCN(a);
+  if (v === 'cn') return listCN();
+  if (v === 'me') return viewMe();
+  return viewInbox();
+}
+
+// ======================= รอฉัน =======================
+function viewInbox() {
+  const L = inbox();
+  $('#app').innerHTML = `<h2>งานรอฉัน ${L.length ? '<span class="b b-wa">' + L.length + '</span>' : ''}</h2>
+  <div class="list">${L.map(x => `<div class="card" data-h="${x.k === 'WO' ? '#wo/' + encodeURIComponent(x.no) + (x.rev != null ? '/' + x.rev : '') : '#cn/' + encodeURIComponent(x.no)}">
+    <div class="row"><span class="b ${x.t === 'ข้อความ' ? 'b-in' : 'b-wa'}">${x.t}</span><b>${esc(x.title)}</b><span class="mut right">${dt(x.at)}</span></div>
+    <div class="mut">${esc(x.d)}</div></div>`).join('') || '<div class="card mut">ไม่มีงานค้าง</div>'}</div>
+  <h3>ใบงานล่าสุด</h3><div class="list">${latestWOs().slice(0, 5).map(woCard).join('')}</div>`;
+  bindList();
+}
+const bindList = () => document.querySelectorAll('[data-h]').forEach(e => e.onclick = () => location.hash = e.dataset.h);
+function woCard(w) {
+  const its = itemsOf(w.id), carry = its.reduce((s, i) => s + (+i.carry_qty || 0), 0), qty = its.reduce((s, i) => s + (+i.order_qty || 0), 0), done = its.reduce((s, i) => s + (+i.actual_qty || 0), 0);
+  return `<div class="card" data-h="#wo/${encodeURIComponent(w.wo_no)}"><div class="row"><b>${esc(w.wo_no)} Rev.${w.rev}</b>${badge(w.status)}<span class="mut right">งวด ${esc(w.period)}</span></div>
+  <div class="mut">ต้องผลิต ${fmt(r3(carry + qty))} ตัน (ยกมา ${fmt(r3(carry))} + สั่ง ${fmt(r3(qty))}) · ผลิตจริง ${fmt(r3(done))}</div></div>`;
+}
+
+// ======================= รายการใบงาน =======================
+function listWO() {
+  const cur = today().slice(0, 7);
+  $('#app').innerHTML = `<div class="row"><h2>ใบงาน (WO)</h2>${isSale() ? `<span class="right row"><input type="month" id="np" value="${cur}" style="width:150px"><button class="pri sm" id="nb">เปิด/สร้าง</button></span>` : ''}</div>
+  <div class="list">${latestWOs().map(woCard).join('') || '<div class="card mut">ยังไม่มีใบงาน</div>'}</div>`;
+  bindList();
+  if ($('#nb')) $('#nb').onclick = () => { const p = $('#np').value; if (!p) return; const no = woNo(p); location.hash = latestRev(no) ? '#wo/' + no : '#wo/new:' + p; };
+}
+
+// ======================= ใบงาน =======================
+function carryFor(period) {
+  const L = latestRev(woNo(prevPeriod(period)));
+  if (!L) return { from: '', fromRow: null, rows: [] };
+  const rows = itemsOf(L.id).map(i => Object.assign({}, i, { carry_qty: r3((+i.carry_qty || 0) + (+i.order_qty || 0) - (+i.actual_qty || 0)), order_qty: null })).filter(i => i.carry_qty > 0);
+  return { from: L.wo_no + ' Rev.' + L.rev, fromRow: L, rows: rows };
+}
+
+async function viewWO(no, rev) {
+  let isNew = no.startsWith('new:'), period = isNew ? no.slice(4) : '', w = null, revs = [];
+  if (!isNew) {
+    revs = DB.wo.filter(x => x.wo_no === no).sort((a, b) => a.rev - b.rev);
+    if (!revs.length) return $('#app').innerHTML = '<div class="card">ไม่พบ ' + esc(no) + '</div>';
+    w = rev != null && rev !== '' ? revs.find(x => x.rev === +rev) : revs[revs.length - 1];
+    period = w.period;
+  }
+  const latest = isNew || w.rev === revs[revs.length - 1].rev;
+  const closed = w && w.status === CLOSED;
+  const s = w ? sigsOf('WO', w.wo_no, w.rev) : {};
+  const items = w ? itemsOf(w.id) : carryFor(period).rows.map((i, k) => Object.assign(i, { id: null }));
+  const prevItems = w && w.rev > 0 ? itemsOf((revs.find(x => x.rev === w.rev - 1) || {}).id) : [];
+  const prevKeys = new Set(prevItems.map(pkey));
+  const canA = isSale() && latest && !closed;
+  const canB = isProd() && latest && !isNew && !closed;
+
+  // มาร์คว่าฝ่ายผลิตเปิดอ่านแล้ว
+  if (w && latest && side() === 'prod' && !w.seen_by) sb.from('work_orders').update({ seen_by: ME.name, seen_at: new Date().toISOString() }).eq('id', w.id).then(() => {});
+
+  const groups = [];
+  items.forEach(i => { let g = groups.find(g => g.k === i.prod_idx); if (!g) groups.push(g = { k: i.prod_idx, rows: [] }); g.rows.push(i); });
+
+  const T = items.reduce((o, i) => (o.c += +i.carry_qty || 0, o.q += +i.order_qty || 0, o.d += +i.actual_qty || 0, o), { c: 0, q: 0, d: 0 });
+  const need = r3(T.c + T.q), pct = need ? Math.round(T.d / need * 100) : 0;
+  const urgB = w && w.urgency && w.urgency !== 'ปกติ' ? '<span class="b b-er">' + esc(w.urgency) + '</span>' : '';
+  const partA = canA ? `
+   <div class="fg"><div><label>วันที่ออก</label><input id="a_issue" type="date" value="${esc(w ? w.issue_date || '' : today())}"></div>
+    <div><label>ความเร่งด่วน</label><select id="a_urg">${['ปกติ', 'ด่วน', 'ด่วนมาก'].map(u => `<option ${w && w.urgency === u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+    <div><label>อ้างอิงแผนขาย</label><input id="a_ref" value="${esc(w ? w.plan_ref || '' : '')}"></div></div>
+   <div class="scroll"><table class="tA" style="margin-top:10px"><thead><tr><th>#</th><th>สาย</th><th>ประเภท</th><th>Denier</th><th>สี/Grade</th><th>บรรจุ</th><th>Cut</th><th>ยกมา</th><th>สั่ง (ตัน)</th><th></th></tr></thead>
+   <tbody id="ta">${items.map(i => rowA(i, true, w && w.rev > 0 && !prevKeys.has(pkey(i)))).join('')}</tbody></table></div>
+   <button class="sm" id="addA" style="margin-top:8px">+ เพิ่ม Cut</button>
+   <label>หมายเหตุ Part A</label><textarea id="a_note">${esc(w ? w.note_a || '' : '')}</textarea>
+   ${!isNew ? `<label>เหตุผลที่แก้ไข (จะออกเป็น Rev.${w.rev + 1})</label><input id="a_reason">` : ''}
+   <div class="row" style="margin-top:10px"><button class="pri right" id="saveA">${isNew ? 'ส่งใบงาน Rev.0' : 'ส่งเป็น Rev.' + (w.rev + 1)}</button></div>`
+   : `${groups.map(g => { const f = g.rows[0]; return `<div class="pc"><div class="pc-h">#${g.k} ${esc(f.prod_line)} · ${esc(f.type)} · ${esc(f.denier)}D · ${esc(f.color_grade)} <span class="mut">· ${esc(f.pack)}</span></div>
+     <div class="cg cg4"><span class="h">Cut</span><span class="h">ยกมา</span><span class="h">สั่ง</span><span class="h">รวมต้องผลิต</span>
+     ${g.rows.map(i => `<span>${esc(i.cut)}${w.rev > 0 && !prevKeys.has(pkey(i)) ? ' <span class="b b-in">ใหม่</span>' : ''}</span><span>${fmt(i.carry_qty) || 0}</span><span>${fmt(i.order_qty) || 0}</span><span>${fmt(r3((+i.carry_qty || 0) + (+i.order_qty || 0)))}</span>`).join('')}</div></div>`; }).join('')}
+     <div class="mut">อ้างอิงแผนขาย: ${esc(w.plan_ref || '—')} · หมายเหตุ: ${esc(w.note_a || '—')}</div>`;
+
+  $('#app').innerHTML = `<div class="editing">
+  <div class="row"><a href="#wo" class="mut">‹ ใบงาน</a></div>
+  <div class="card"><div class="row"><h2 style="margin:0;font-size:19px">${isNew ? esc(woNo(period)) + ' (ใหม่)' : esc(w.wo_no)}</h2>
+   ${revs.length ? `<select id="rv" style="width:auto;padding:3px 8px">${revs.map(x => `<option value="${x.rev}" ${x.rev === w.rev ? 'selected' : ''}>Rev.${x.rev}</option>`).join('')}</select>` : ''}
+   ${w ? badge(w.status) : ''}${urgB}<span class="mut right">งวด ${esc(period)}${w && w.issue_date ? ' · ออก ' + esc(w.issue_date) : ''}</span></div>
+   ${w ? `<div class="stats"><div class="stat"><span>ต้องผลิต</span><b>${fmt(need) || 0}</b><span>ตัน</span></div><div class="stat"><span>ยกมา</span><b>${fmt(r3(T.c)) || 0}</b></div>
+    <div class="stat"><span>สั่งเดือนนี้</span><b>${fmt(r3(T.q)) || 0}</b></div><div class="stat"><span>ผลิตจริง</span><b>${fmt(r3(T.d)) || 0}</b><span>${pct}%</span></div></div>` : ''}
+   <div class="mut" style="margin-top:6px">${w && w.carry_from ? 'ยกมาจาก ' + esc(w.carry_from) + ' · ' : ''}${w && w.closed_to ? 'ยกยอดไป ' + esc(w.closed_to) + ' · ' : ''}${w && w.seen_by ? 'ผลิตเปิดอ่านแล้ว (' + esc(w.seen_by) + ')' : ''}${w && w.rev_reason ? '<br>เหตุผลของ Rev.' + w.rev + ': ' + esc(w.rev_reason) : ''}</div>
+   ${!latest ? '<div class="b b-wa" style="margin-top:6px">กำลังดู Rev. เก่า — แก้ไขได้เฉพาะ Rev. ล่าสุด</div>' : ''}
+  </div>
+
+  <div class="card"><div class="sec">🛒 Part A · ฝ่ายขาย ${canA ? '' : '<span class="mut">อ่านอย่างเดียว</span>'}</div>${partA}</div>
+
+  ${isNew ? '' : `<div class="card"><div class="sec">🏭 Part B · ฝ่ายผลิต ${canB ? '' : '<span class="mut">อ่านอย่างเดียว</span>'}</div>
+   ${groups.map(g => { const f = g.rows[0]; return `<div class="pc"><div class="pc-h">#${g.k} ${esc(f.prod_line)} · ${esc(f.type)} · ${esc(f.denier)}D</div>
+     <div class="fg">
+      <div><label>สายที่ผลิตจริง</label><input data-b="actual_line" data-g="${g.k}" value="${esc(f.actual_line || '')}" ${canB ? '' : 'disabled'}></div>
+      <div><label>Lot / Merge No.</label><input data-b="lot" data-g="${g.k}" value="${esc(f.lot || '')}" ${canB ? '' : 'disabled'}></div>
+      <div><label>วันเริ่มผลิต</label><input type="date" data-b="start_date" data-g="${g.k}" value="${esc(f.start_date || '')}" ${canB ? '' : 'disabled'}></div>
+      <div><label>วันผลิตเสร็จ</label><input type="date" data-b="end_date" data-g="${g.k}" value="${esc(f.end_date || '')}" ${canB ? '' : 'disabled'}></div></div>
+     <div class="cg cgB"><span class="h">Cut</span><span class="h">ต้องผลิต</span><span class="h">ผลิตจริง (ตัน)</span><span class="h">จำนวนเบล</span>
+     ${g.rows.map(i => `<span>${esc(i.cut)}</span><span>${fmt(r3((+i.carry_qty || 0) + (+i.order_qty || 0)))}</span>
+       <input inputmode="decimal" data-c="actual_qty" data-id="${i.id}" value="${i.actual_qty ?? ''}" ${canB ? '' : 'disabled'}>
+       <input inputmode="numeric" data-c="bales" data-id="${i.id}" value="${i.bales ?? ''}" ${canB ? '' : 'disabled'}>`).join('')}</div></div>`; }).join('')}
+   <label>หมายเหตุ Part B</label><textarea id="b_note" ${canB ? '' : 'disabled'}>${esc(w.note_b || '')}</textarea>
+   ${canB ? `<div class="row" style="margin-top:10px"><span class="mut">สถานะ</span><select id="b_st" style="width:auto" ${s.recv ? '' : 'disabled'}>${WO_STATUS.map(x => `<option ${x === w.status ? 'selected' : ''}>${x}</option>`).join('')}</select>
+     ${s.recv ? '' : '<span class="mut">กดรับงานก่อนจึงเปลี่ยนสถานะได้</span>'}<button class="pri right" id="saveB">บันทึก Part B</button></div>` : ''}
+  </div>
+
+  <div class="card"><div class="sec">✍️ ยืนยัน</div>${sigBlock('WO', w.wo_no, w.rev, s, latest && !closed)}</div>
+  <div class="card"><div class="sec">💬 ข้อความ</div>${msgBlock('WO', w.wo_no)}</div>`}
+  </div>`;
+
+  if ($('#rv')) $('#rv').onchange = e => location.hash = '#wo/' + encodeURIComponent(no) + '/' + e.target.value;
+  if (canA) {
+    $('#addA').onclick = () => { $('#ta').insertAdjacentHTML('beforeend', rowA({}, true, false)); bindA(); };
+    bindA();
+    $('#saveA').onclick = () => run(() => saveA(isNew ? null : w, period, items));
+  }
+  if (canB) $('#saveB').onclick = () => run(() => saveB(w));
+  if (!isNew) { bindSig('WO', w); bindMsg('WO', w.wo_no); }
+}
+function rowA(i, can, isNewRow) {
+  const d = can ? '' : 'disabled', line = i.prod_line || 'FL2';
+  return `<tr class="ra ${isNewRow ? 'new' : ''}"><td>${i.prod_idx || ''}${isNewRow ? ' <span class="b b-in">ใหม่</span>' : ''}</td>
+   <td><select data-f="prod_line" ${d}>${Object.keys(TYPES).map(l => `<option ${l === line ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+   <td><select data-f="type" ${d}>${TYPES[line].map(t => `<option ${t === i.type ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+   <td><input data-f="denier" value="${esc(i.denier || '')}" ${d}></td>
+   <td><input data-f="color_grade" value="${esc(i.color_grade || '')}" ${d}></td>
+   <td><select data-f="pack" ${d}>${PACKS.map(p => `<option ${p === i.pack ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
+   <td><input data-f="cut" value="${esc(i.cut || '')}" ${d}></td>
+   <td>${fmt(i.carry_qty)}<input type="hidden" data-f="carry_qty" value="${i.carry_qty ?? ''}"></td>
+   <td><input inputmode="decimal" data-f="order_qty" value="${i.order_qty ?? ''}" ${d}></td>
+   ${can ? '<td><button class="sm" data-del>✕</button></td>' : ''}</tr>`;
+}
+function bindA() {
+  document.querySelectorAll('#ta tr').forEach(tr => {
+    const ln = tr.querySelector('[data-f=prod_line]'), ty = tr.querySelector('[data-f=type]');
+    ln.onchange = () => ty.innerHTML = TYPES[ln.value].map(t => `<option>${t}</option>`).join('');
+    const del = tr.querySelector('[data-del]'); if (del) del.onclick = () => tr.remove();
+  });
+}
+async function saveA(w, period, oldItems) {
+  const rows = [...document.querySelectorAll('#ta tr')].map(tr => { const o = {}; tr.querySelectorAll('[data-f]').forEach(e => o[e.dataset.f] = e.value.trim()); return o; })
+    .filter(o => o.cut && (num(o.order_qty) || num(o.carry_qty)));
+  if (!rows.length) throw new Error('ยังไม่มีรายการสินค้า (ต้องมี Cut และจำนวน)');
+  const reason = w ? ($('#a_reason').value || '').trim() : '';
+  if (w && !reason) throw new Error('กรอกเหตุผลที่แก้ไขก่อน');
+  const last = w ? latestRev(w.wo_no) : null;
+  if (w && last.rev !== w.rev) throw new Error('มีคนอัปเดตเป็น Rev.' + last.rev + ' แล้ว — เปิดใหม่ก่อนแก้');
+  const no = woNo(period), carry = w ? { from: w.carry_from, fromRow: null } : carryFor(period);
+  // จัดกลุ่มสินค้า
+  const keyP = o => [o.prod_line, o.type, o.denier, o.color_grade.toLowerCase(), o.pack].join('|');
+  const pIdx = {}; let n = 0;
+  rows.forEach(o => { const k = keyP(o); if (!pIdx[k]) pIdx[k] = ++n; o.prod_idx = pIdx[k]; });
+  const keys = rows.map(o => o.prod_idx + '|' + o.cut);
+  if (new Set(keys).size !== keys.length) throw new Error('มี Cut ซ้ำในสินค้าเดียวกัน');
+  // ข้อมูล Part B เดิม (สินค้า+Cut เดียวกัน) ติดไปด้วย
+  const oldB = {}; (w ? oldItems : []).forEach(i => oldB[pkey(i)] = i);
+  const head = {
+    wo_no: no, rev: w ? w.rev + 1 : 0, period: period, issue_date: $('#a_issue').value || null, urgency: $('#a_urg').value,
+    status: WO_STATUS[0], rev_reason: reason || null, carry_from: carry.from || null, plan_ref: $('#a_ref').value.trim() || null,
+    note_a: $('#a_note').value.trim() || null, note_b: w ? w.note_b : null, spec: w ? w.spec : [], sent_at: new Date().toISOString(), created_by: ME.id
+  };
+  const ins = must(await sb.from('work_orders').insert(head).select());
+  const id = ins[0].id;
+  must(await sb.from('wo_items').insert(rows.map(o => {
+    const b = oldB[[o.prod_line, o.type, o.denier, o.color_grade.toLowerCase(), o.cut].join('|')] || {};
+    return { wo_id: id, prod_idx: o.prod_idx, prod_line: o.prod_line, type: o.type, denier: o.denier || null, color_grade: o.color_grade || null, pack: o.pack, cut: o.cut,
+      carry_qty: num(o.carry_qty), order_qty: num(o.order_qty), actual_line: b.actual_line || null, lot: b.lot || null, start_date: b.start_date || null, end_date: b.end_date || null, actual_qty: b.actual_qty ?? null, bales: b.bales ?? null };
+  })));
+  must(await sb.from('signatures').insert({ doc_type: 'WO', doc_no: no, rev: head.rev, slot: 'by', method: 'pin', signer_name: ME.name, user_id: ME.id }));
+  if (!w && carry.fromRow && carry.fromRow.status !== CLOSED)
+    await sb.from('work_orders').update({ status: CLOSED, closed_to: no }).eq('id', carry.fromRow.id);
+  await loadAll(); toast('ส่ง ' + no + ' Rev.' + head.rev + ' แล้ว'); location.hash = '#wo/' + no;
+}
+async function saveB(w) {
+  const last = latestRev(w.wo_no);
+  if (last.rev !== w.rev) throw new Error('ใบงานถูกอัปเดตเป็น Rev.' + last.rev + ' แล้ว — เปิดใหม่ก่อนบันทึก');
+  const its = itemsOf(w.id);
+  for (const i of its) {
+    const g = k => (document.querySelector(`[data-b=${k}][data-g="${i.prod_idx}"]`) || {}).value;
+    const c = k => (document.querySelector(`[data-c=${k}][data-id="${i.id}"]`) || {}).value;
+    const upd = { actual_line: (g('actual_line') || '').trim() || null, lot: (g('lot') || '').trim() || null, start_date: g('start_date') || null, end_date: g('end_date') || null, actual_qty: num(c('actual_qty')), bales: num(c('bales')) };
+    must(await sb.from('wo_items').update(upd).eq('id', i.id));
+  }
+  const upd = { note_b: $('#b_note').value.trim() || null };
+  if (!$('#b_st').disabled) upd.status = $('#b_st').value;
+  must(await sb.from('work_orders').update(upd).eq('id', w.id));
+  await loadAll(); toast('บันทึก Part B แล้ว'); route();
+}
+
+// ======================= ยืนยัน (PIN / เซ็นกระดาษ) =======================
+function sigBlock(kind, no, rev, s, open) {
+  const chips = [], acts = [];
+  Object.entries(SLOTS[kind]).forEach(([slot, [label, roles]]) => {
+    const x = s[slot];
+    if (x) return chips.push(`<div class="chip ok">✓ ${label} · ${esc(x.signer_name)} <span style="opacity:.8;font-size:12px">${x.method === 'paper' ? 'เซ็นกระดาษ ' + esc(x.paper_date || '') : dt(x.signed_at)}</span>
+      ${x.file_url ? `<button class="sm" data-file="${esc(x.file_url)}">ดูใบ</button>` : ''}</div>`);
+    chips.push(`<div class="chip wa">${label} · รอ</div>`);
+    const mine = roles.includes(ME.role) || ME.role === 'admin', mySide = SIDE[roles[0]] === side() || ME.role === 'admin';
+    if (open && mine) acts.push(`<button class="sm pri" data-sig="${slot}">${label}: ยืนยันด้วย PIN</button>`);
+    if (open && mySide) acts.push(`<button class="sm" data-paper="${slot}">${label}: แนบใบเซ็นกระดาษ</button>`);
+  });
+  return `<div class="chips">${chips.join('')}</div>${acts.length ? `<div class="row" style="margin-top:10px">${acts.join('')}</div>` : ''}`;
+}
+function bindSig(kind, d) {
+  const no = kind === 'WO' ? d.wo_no : d.cn_no, rev = kind === 'WO' ? d.rev : 0;
+  document.querySelectorAll('[data-file]').forEach(b => b.onclick = () => run(async () => {
+    const f = b.dataset.file;
+    if (/^https?:/.test(f)) return window.open(f, '_blank');
+    const { data, error } = await sb.storage.from('signed').createSignedUrl(f, 300);
+    if (error) throw error; window.open(data.signedUrl, '_blank');
+  }));
+  document.querySelectorAll('[data-sig]').forEach(b => b.onclick = () => askPin(SLOTS[kind][b.dataset.sig][0], async pin => {
+    const { error } = await sb.auth.signInWithPassword({ email: ME.email, password: pin });
+    if (error) throw new Error('PIN ไม่ถูกต้อง');
+    must(await sb.from('signatures').insert({ doc_type: kind, doc_no: no, rev: rev, slot: b.dataset.sig, method: 'pin', signer_name: ME.name, user_id: ME.id }));
+    await afterSig(kind, d, b.dataset.sig);
+  }));
+  document.querySelectorAll('[data-paper]').forEach(b => b.onclick = () => paperModal(SLOTS[kind][b.dataset.paper][0], async (name, date, file) => {
+    const ext = /pdf/.test(file.type) ? 'pdf' : 'jpg';
+    const path = kind + '/' + no + (kind === 'WO' ? '-Rev' + rev : '') + '-' + b.dataset.paper + '-' + Date.now() + '.' + ext;
+    const up = await sb.storage.from('signed').upload(path, file, { contentType: file.type || 'image/jpeg' });
+    if (up.error) throw up.error;
+    must(await sb.from('signatures').insert({ doc_type: kind, doc_no: no, rev: rev, slot: b.dataset.paper, method: 'paper', signer_name: name, paper_date: date, file_url: path, recorded_by: ME.name }));
+    await afterSig(kind, d, b.dataset.paper);
+  }));
+}
+async function afterSig(kind, d, slot) {
+  if (slot === 'recv') {
+    if (kind === 'WO' && d.status === WO_STATUS[0]) await sb.from('work_orders').update({ status: WO_STATUS[1] }).eq('id', d.id);
+    if (kind === 'CN' && d.status === CN_STATUS[0]) await sb.from('change_notices').update({ status: CN_STATUS[1] }).eq('id', d.id);
+  }
+  await loadAll(); toast('ยืนยันแล้ว'); route();
+}
+function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = '<div class="card">' + html + '</div>'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) m.remove(); }; return m; }
+function askPin(label, fn) {
+  const m = modal(`<h2>${esc(label)}</h2><label>ใส่ PIN 6 หลักของคุณ</label><input id="pp" class="pin" type="password" inputmode="numeric" maxlength="6"><div class="err" id="pe"></div>
+   <div class="row" style="margin-top:10px"><button id="pc">ยกเลิก</button><button class="pri right" id="po">ยืนยัน</button></div>`);
+  m.querySelector('#pp').focus();
+  m.querySelector('#pc').onclick = () => m.remove();
+  const go = async () => { const pin = m.querySelector('#pp').value.trim(); if (!/^\d{6}$/.test(pin)) return m.querySelector('#pe').textContent = 'PIN 6 หลัก';
+    m.querySelector('#po').disabled = true; try { await fn(pin); m.remove(); } catch (e) { m.querySelector('#pe').textContent = e.message; m.querySelector('#po').disabled = false; } };
+  m.querySelector('#po').onclick = go; m.querySelector('#pp').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+function paperModal(label, fn) {
+  const m = modal(`<h2>${esc(label)} — เซ็นกระดาษ</h2><label>ชื่อผู้เซ็น</label><input id="xn"><label>วันที่เซ็น</label><input id="xd" type="date" value="${today()}">
+   <label>รูป/ไฟล์ใบที่เซ็น</label><input id="xf" type="file" accept="image/*,application/pdf" capture="environment"><div class="err" id="xe"></div>
+   <div class="row" style="margin-top:10px"><button id="xc">ยกเลิก</button><button class="pri right" id="xo">บันทึก</button></div>`);
+  m.querySelector('#xc').onclick = () => m.remove();
+  m.querySelector('#xo').onclick = async () => {
+    const n = m.querySelector('#xn').value.trim(), d = m.querySelector('#xd').value, f = m.querySelector('#xf').files[0];
+    if (!n || !d) return m.querySelector('#xe').textContent = 'ใส่ชื่อผู้เซ็นและวันที่';
+    if (!f) return m.querySelector('#xe').textContent = 'ต้องแนบรูปใบที่เซ็น';
+    if (f.size > 8e6) return m.querySelector('#xe').textContent = 'ไฟล์ใหญ่เกิน 8 MB';
+    m.querySelector('#xo').disabled = true;
+    try { await fn(n, d, f); m.remove(); } catch (e) { m.querySelector('#xe').textContent = e.message; m.querySelector('#xo').disabled = false; }
+  };
+}
+
+// ======================= ข้อความ =======================
+function msgBlock(kind, no) {
+  const L = DB.msg.filter(m => m.doc_type === kind && m.doc_no === no);
+  return `${L.map(m => `<div class="msg ${m.sender_name === ME.name ? 'me' : ''}"><b>${esc(m.sender_name)}</b> <span class="mut">${esc(m.sender_role || '')} · ${dt(m.created_at)}</span><br>${esc(m.body)}
+    ${DB.reads.filter(r => r.message_id === m.id).length ? `<div class="mut">อ่านแล้ว: ${DB.reads.filter(r => r.message_id === m.id).map(r => esc(r.reader_name)).join(', ')}</div>` : ''}</div>`).join('') || '<div class="mut">ยังไม่มีข้อความ</div>'}
+   <div class="row" style="margin-top:6px"><input id="mt" placeholder="พิมพ์ข้อความถึงอีกฝ่าย" style="flex:1" maxlength="1000"><button class="pri sm" id="ms">ส่ง</button></div>`;
+}
+function bindMsg(kind, no) {
+  const unread = DB.msg.filter(m => m.doc_type === kind && m.doc_no === no && m.sender_name !== ME.name && !readBy(m.id, ME.name));
+  if (unread.length) sb.from('message_reads').insert(unread.map(m => ({ message_id: m.id, reader_name: ME.name, side: side(), user_id: ME.id }))).then(() => { unread.forEach(m => DB.reads.push({ message_id: m.id, reader_name: ME.name })); setDot(); });
+  const send = () => run(async () => { const t = $('#mt').value.trim(); if (!t) return;
+    must(await sb.from('messages').insert({ doc_type: kind, doc_no: no, sender_name: ME.name, sender_role: ME.role, sender: ME.id, body: t }));
+    await loadAll(); route(); });
+  $('#ms').onclick = send; $('#mt').onkeydown = e => { if (e.key === 'Enter') send(); };
+}
+
+// ======================= ใบแจ้งเปลี่ยน CN =======================
+function listCN() {
+  $('#app').innerHTML = `<div class="row"><h2>ใบแจ้งเปลี่ยน (CN)</h2>${isSale() ? '<button class="pri sm right" id="nc">+ ออกใบแจ้งใหม่</button>' : ''}</div>
+  <div class="list">${DB.cn.map(c => `<div class="card" data-h="#cn/${encodeURIComponent(c.cn_no)}"><div class="row"><b>${esc(c.cn_no)}</b><span class="b b-gr">${esc(c.prod_line)}</span>${badge(c.status)}<span class="mut right">${esc(c.issue_date || '')}</span></div>
+   <div class="mut">${esc(cnSummary(c))}</div></div>`).join('') || '<div class="card mut">ยังไม่มีใบแจ้งเปลี่ยน</div>'}</div>`;
+  bindList(); if ($('#nc')) $('#nc').onclick = () => location.hash = '#cn/new';
+}
+function cnPrev(line, except) {
+  const out = {};
+  DB.cn.filter(c => c.prod_line === line && c.cn_no !== except).forEach(c => CN_TOPICS.forEach(([k, , o]) => { const x = c.changes[k]; if (o && !out[k] && x && x.on && x.nw) out[k] = x.nw; }));
+  return out;
+}
+function viewCN(no) {
+  const isNew = no === 'new', c = isNew ? { changes: {}, prod_line: '', status: CN_STATUS[0] } : DB.cn.find(x => x.cn_no === no);
+  if (!c) return $('#app').innerHTML = '<div class="card">ไม่พบ ' + esc(no) + '</div>';
+  const s = isNew ? {} : sigsOf('CN', c.cn_no);
+  if (!isNew && side() === 'prod' && !c.seen_by) sb.from('change_notices').update({ seen_by: ME.name, seen_at: new Date().toISOString() }).eq('id', c.id).then(() => {});
+  const canA = isSale() && !s.recv, canB = isProd() && !isNew;
+  const d = canA ? '' : 'disabled', e = canB ? '' : 'disabled';
+  $('#app').innerHTML = `<div class="editing"><div class="row"><a href="#cn" class="mut">‹ ใบแจ้งเปลี่ยน</a></div>
+  <div class="card"><div class="row"><h2 style="margin:0">${isNew ? 'ใบแจ้งเปลี่ยนใหม่' : esc(c.cn_no)}</h2>${isNew ? '' : badge(c.status)}</div>
+   ${c.seen_by ? `<div class="mut">ผลิตเปิดอ่านแล้ว (${esc(c.seen_by)})</div>` : ''}
+   ${s.recv && isSale() ? '<div class="b b-wa">ฝ่ายผลิตรับแจ้งแล้ว — แก้ไม่ได้ ให้ออกใบแจ้งใหม่แทน</div>' : ''}</div>
+  <div class="card"><div class="sec">🛒 Part A · ฝ่ายขาย</div>
+   <div class="row"><div style="flex:1;min-width:120px"><label>สาย</label><select id="c_line" ${d}><option value="">—</option>${CN_LINES.map(l => `<option ${l === c.prod_line ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div style="flex:1;min-width:120px"><label>วันที่ออก</label><input id="c_issue" type="date" value="${esc(c.issue_date || today())}" ${d}></div>
+    <div style="flex:1;min-width:120px"><label>อ้างอิง WO</label><select id="c_wo" ${d}><option value="">—</option>${latestWOs().map(w => `<option ${w.wo_no === c.wo_ref ? 'selected' : ''}>${esc(w.wo_no)}</option>`).join('')}</select></div>
+    <div style="flex:1;min-width:120px"><label>ความเร่งด่วน</label><select id="c_urg" ${d}>${['ปกติ', 'ด่วน', 'ด่วนมาก'].map(u => `<option ${u === c.urgency ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
+   <div class="row"><div style="flex:1"><label>เริ่มที่ C.No</label><input id="c_cno" value="${esc(c.cno_start || '')}" ${d}></div>
+    <div style="flex:1"><label>วันเวลาเริ่ม</label><input id="c_start" type="datetime-local" value="${esc(c.start_at || '')}" ${d}></div></div>
+   <label>หัวข้อที่เปลี่ยน</label>
+   <table><tr><th></th><th>หัวข้อ</th><th>เดิม</th><th>ใหม่</th><th>หมายเหตุ</th></tr>
+   ${CN_TOPICS.map(([k, t, o]) => { const x = c.changes[k] || {}; return `<tr><td><input type="checkbox" data-on="${k}" ${x.on ? 'checked' : ''} ${d} style="width:auto"></td><td>${t}</td>
+     <td>${o ? `<input data-old="${k}" value="${esc(x.old || '')}" ${d}>` : ''}</td><td><input data-nw="${k}" value="${esc(x.nw || '')}" ${d}></td><td><input data-note="${k}" value="${esc(x.note || '')}" ${d}></td></tr>`; }).join('')}</table>
+   <label>หมายเหตุ</label><textarea id="c_note" ${d}>${esc(c.note_a || '')}</textarea>
+   ${canA ? `<button class="pri" id="saveCA" style="margin-top:10px">${isNew ? 'ส่งใบแจ้งเปลี่ยน' : 'บันทึกการแก้ไข'}</button>` : ''}</div>
+  ${isNew ? '' : `<div class="card"><div class="sec">🏭 Part B · ฝ่ายผลิต <span class="mut">กรอกภายหลังได้</span></div>
+   <div class="row"><div style="flex:1;min-width:120px"><label>เปลี่ยนจริง C.No</label><input id="b_cno" value="${esc(c.actual_cno || '')}" ${e}></div>
+    <div style="flex:1;min-width:160px"><label>วันเวลาเปลี่ยนจริง</label><input id="b_at" type="datetime-local" value="${esc(c.actual_at || '')}" ${e}></div></div>
+   <div class="row"><div style="flex:1"><label>Lot</label><input id="b_lot" value="${esc(c.actual_lot || '')}" ${e}></div>
+    <div style="flex:1"><label>เต็มเครื่อง</label><input id="b_full" value="${esc(c.actual_full || '')}" ${e}></div></div>
+   <label>หมายเหตุ</label><textarea id="b_cnote" ${e}>${esc(c.note_b || '')}</textarea>
+   ${canB ? `<label>สถานะ</label><select id="b_cst" ${s.recv ? '' : 'disabled'}>${CN_STATUS.map(x => `<option ${x === c.status ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <button class="pri" id="saveCB" style="margin-top:10px">บันทึก Part B</button>` : ''}</div>
+  <div class="card"><div class="sec">✍️ ยืนยัน</div>${sigBlock('CN', c.cn_no, 0, s, true)}</div>
+  <div class="card"><div class="sec">💬 ข้อความ</div>${msgBlock('CN', c.cn_no)}</div>`}</div>`;
+
+  if (canA) {
+    $('#c_line').onchange = () => { const p = cnPrev($('#c_line').value, c.cn_no); Object.keys(p).forEach(k => { const el = document.querySelector(`[data-old=${k}]`); if (el && !el.value) el.value = p[k]; }); };
+    $('#saveCA').onclick = () => run(() => saveCNA(isNew ? null : c));
+  }
+  if (canB) $('#saveCB').onclick = () => run(async () => {
+    const upd = { actual_cno: $('#b_cno').value.trim() || null, actual_at: $('#b_at').value || null, actual_lot: $('#b_lot').value.trim() || null, actual_full: $('#b_full').value.trim() || null, note_b: $('#b_cnote').value.trim() || null };
+    if (!$('#b_cst').disabled) upd.status = $('#b_cst').value;
+    must(await sb.from('change_notices').update(upd).eq('id', c.id)); await loadAll(); toast('บันทึก Part B แล้ว'); route();
+  });
+  if (!isNew) { bindSig('CN', c); bindMsg('CN', c.cn_no); }
+}
+async function saveCNA(c) {
+  const line = $('#c_line').value; if (!line) throw new Error('เลือกสายก่อน');
+  const ch = {};
+  CN_TOPICS.forEach(([k, , o]) => ch[k] = { on: document.querySelector(`[data-on=${k}]`).checked, old: o ? document.querySelector(`[data-old=${k}]`).value.trim() : '', nw: document.querySelector(`[data-nw=${k}]`).value.trim(), note: document.querySelector(`[data-note=${k}]`).value.trim() });
+  if (!CN_TOPICS.some(([k]) => ch[k].on)) throw new Error('ติ๊กหัวข้อที่เปลี่ยนอย่างน้อย 1 รายการ');
+  const row = { prod_line: line, issue_date: $('#c_issue').value || null, wo_ref: $('#c_wo').value || null, urgency: $('#c_urg').value, cno_start: $('#c_cno').value.trim() || null, start_at: $('#c_start').value || null, note_a: $('#c_note').value.trim() || null, changes: ch };
+  if (c) {
+    if (sigsOf('CN', c.cn_no).recv) throw new Error('ฝ่ายผลิตรับแจ้งแล้ว — แก้ไม่ได้');
+    must(await sb.from('change_notices').update(row).eq('id', c.id));
+    await loadAll(); toast('บันทึกแล้ว'); return route();
+  }
+  const d = row.issue_date ? new Date(row.issue_date + 'T00:00:00') : new Date();
+  const prefix = 'CN-' + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, '0') + '-';
+  let no, ok = false;
+  for (let t = 0; t < 5 && !ok; t++) {
+    const max = Math.max(0, ...DB.cn.filter(x => x.cn_no.startsWith(prefix)).map(x => parseInt(x.cn_no.slice(prefix.length), 10) || 0));
+    no = prefix + String(max + 1 + t).padStart(3, '0');
+    const r = await sb.from('change_notices').insert(Object.assign({ cn_no: no, status: CN_STATUS[0], sent_at: new Date().toISOString() }, row));
+    if (!r.error) ok = true; else if (!/duplicate/i.test(r.error.message)) throw new Error(r.error.message);
+  }
+  if (!ok) throw new Error('ออกเลขที่ไม่ได้ ลองใหม่');
+  must(await sb.from('signatures').insert({ doc_type: 'CN', doc_no: no, rev: 0, slot: 'by', method: 'pin', signer_name: ME.name, user_id: ME.id }));
+  await loadAll(); toast('ส่ง ' + no + ' แล้ว'); location.hash = '#cn/' + no;
+}
+
+// ======================= ฉัน =======================
+function viewMe() {
+  $('#app').innerHTML = `<div class="card"><h2>${esc(ME.name)}</h2><div class="mut">ฝ่าย ${esc(ME.role)}</div></div>
+  <div class="card"><h3>เปลี่ยน PIN</h3><label>PIN ใหม่ (ตัวเลข 6 หลัก)</label><input id="n1" class="pin" type="password" inputmode="numeric" maxlength="6">
+   <label>ยืนยัน PIN ใหม่</label><input id="n2" class="pin" type="password" inputmode="numeric" maxlength="6"><div class="err" id="ne"></div>
+   <button class="pri" id="nsave" style="margin-top:10px">บันทึก PIN ใหม่</button></div>
+  <div class="card"><button id="out">ออกจากระบบ</button> <span class="mut">v${APP_VERSION}</span></div>`;
+  $('#nsave').onclick = () => run(async () => {
+    const a = $('#n1').value.trim(), b = $('#n2').value.trim();
+    if (!/^\d{6}$/.test(a)) return $('#ne').textContent = 'PIN ต้องเป็นตัวเลข 6 หลัก';
+    if (a !== b) return $('#ne').textContent = 'PIN สองช่องไม่ตรงกัน';
+    must(await sb.auth.updateUser({ password: a })); $('#n1').value = $('#n2').value = ''; $('#ne').textContent = ''; toast('เปลี่ยน PIN แล้ว');
+  });
+  $('#out').onclick = async () => { await sb.auth.signOut(); if (CH) { sb.removeChannel(CH); CH = null; } ME = null; location.hash = ''; showLogin(); };
+}
+
+// ======================= เริ่ม =======================
+document.addEventListener('click', e => { const a = e.target.closest('[data-h]'); if (a && !a.onclick) location.hash = a.dataset.h; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+run(start);
+</script>
+</body>
+</html>
