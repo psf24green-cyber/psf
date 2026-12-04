@@ -1,4 +1,26 @@
 <!DOCTYPE html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PSF</title><meta http-equiv="refresh" content="0; url=wo/"></head>
-<body style="font-family:sans-serif;padding:24px">กำลังไปที่ <a href="wo/">ใบสั่งงานผลิต PSF</a>…</body></html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PSF WORK SPACE</title>
+<meta name="theme-color" content="#5b6b3a">
+<style>
+  html,body{margin:0;height:100%;background:#f5f2e8;font-family:"Sarabun","Noto Sans Thai",sans-serif}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+  #msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#5b6b3a;font-size:15px}
+</style>
+</head>
+<body>
+<!-- ช่วงแรก: แสดง PSF Work Space เดิม (Apps Script) เต็มจอ — หน้าตาและระบบเหมือนเดิมทุกอย่าง
+     ลิงก์เดิม /exec ยังใช้ได้ตามปกติ · เปลี่ยนลิงก์ที่ WS_URL ได้ถ้า deploy ใหม่ -->
+<div id="msg">กำลังเปิด PSF Work Space…</div>
+<iframe id="ws" title="PSF Work Space" allow="clipboard-read; clipboard-write; camera; geolocation; fullscreen"></iframe>
+<script>
+const WS_URL = 'https://script.google.com/macros/s/AKfycbxOGFPpWOQWvqhVwBQfn_YV0YbbRW0vkzzNZYnQmQ4eS1JfZA7Iju2W-UDsKzfoD0hAJw/exec';
+const f = document.getElementById('ws');
+f.onload = () => document.getElementById('msg').style.display = 'none';
+f.src = WS_URL + location.search;
+</script>
+</body>
+</html>
