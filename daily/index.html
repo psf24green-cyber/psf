@@ -25,6 +25,11 @@ const SHIM = '(' + function (EXEC, SB) {
       .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
   }
   var LOCAL = {
+    /* Home: อ่านจาก Supabase (สำเนาทุก 5 นาที) — ถ้า Supabase มีปัญหา ถอยไปใช้ของเดิมผ่านสะพาน */
+    getHomeBundle: function (m) {
+      return rpc('dpr_home', { p_month: m || null }).then(function (r) { delete r.mirror; return r; })
+        .catch(function () { return bridge('getHomeBundle', [m]); });
+    },
     getPckCountByDate: function (date) { if (!date) return Promise.reject(new Error('กรุณาเลือกวันที่')); return rpc('pck_get', { p_date: date }); },
     getPckCountReport: function (from, to) { return rpc('pck_report', { p_from: from || null, p_to: to || null }); },
     savePckCountRecord: function (date, reporter, rows, pin) {
