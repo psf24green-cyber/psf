@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thai Polyester - Daily Production Report</title>
+<style>body{margin:0;font-family:"Sarabun","Noto Sans Thai",sans-serif;background:#f4f6f8;color:#334}#ld{display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:8px}</style>
+</head>
+<body>
+<div id="ld"><div>กำลังเปิด Daily Report…</div><div id="ldm" style="font-size:13px;color:#889"></div></div>
+<script>
+/* Daily Report บน GitHub — โหลดหน้าจอชุดเดียวกับของเดิมจาก Apps Script แล้วใช้ "สะพาน" (Bridge.gs) แทน google.script.run
+   ข้อมูลบันทึกลง Google Sheet เหมือนเดิม + สำเนาเข้า Supabase (ทำในฝั่ง Apps Script) */
+const EXEC = 'https://script.google.com/macros/s/AKfycbw3U6MCLmkwaOnEZ5kbplHpidgfkIBIH-y-lY4aAX2g8xb-7zr3e55gmCOgIi3zUg4R/exec';
+
+const SHIM = '(' + function (EXEC) {
+  function call(fn, args) {
+    return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
+  }
+  function runner(ok, fail, uo) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, fail, uo); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f, uo); };
+      if (name === 'withUserObject') return function (o) { return runner(ok, fail, o); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        call(String(name), args).then(function (res) { if (ok) ok(res, uo); },
+          function (err) { if (fail) fail(err, uo); else console.error(name, err); });
+      };
+    } });
+  }
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
+  window.google = window.google || {};
+  window.google.script = {
+    get run() { return runner(null, null, undefined); },
+    url: { getLocation: function (cb) { cb({ parameter: q, parameters: Object.keys(q).reduce(function (o, k) { o[k] = [q[k]]; return o; }, {}), hash: location.hash.slice(1) }); } },
+    host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } },
+    history: { push: function () {}, replace: function () {}, setChangeHandler: function () {} }
+  };
+}.toString() + ')(' + JSON.stringify(EXEC) + ');';
+
+(async function () {
+  try {
+    document.getElementById('ldm').textContent = 'โหลดหน้าจอจาก Apps Script…';
+    const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'getOfflineShell', args: [] }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    let html = j.result.html;
+    const inject = '<script>' + SHIM + '<\/script>';
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
+    document.open(); document.write(html); document.close();
+  } catch (e) {
+    document.getElementById('ld').innerHTML = '<div>เปิด Daily Report ไม่สำเร็จ: ' + String(e.message || e).replace(/</g, '&lt;') +
+      '</div><a href="' + EXEC + '">เปิดแบบเดิม (Apps Script)</a>';
+  }
+})();
+</script>
+</body>
+</html>
