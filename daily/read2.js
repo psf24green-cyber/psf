@@ -10,6 +10,7 @@
       'Used_DE6429_Kg', 'Used_DE9785_Kg', 'Used_DE9832_Kg', 'Used_Antifoam_Kg', 'Used_SiliconeSpray_Can', 'Withdraw_DE6429_Kg', 'Withdraw_DE9785_Kg', 'Withdraw_DE9832_Kg',
       'Withdraw_Antifoam_Kg', 'Withdraw_SiliconeSpray_Can', 'PackAssembly_Pcs'],
     [], [], ['ShiftA_EngTech', 'ShiftA_Operator', 'ShiftB_EngTech', 'ShiftB_Operator', 'DayTime_EngTech', 'DayTime_Operator']];
+  var H = {MAIN:["RecordID","Timestamp","Date","Line","Shift","PolymerConsumptionTons","PolymerAccumulatedTons","ElectricitySummaryUnit","ElectricitySpinningUnit","ProcessLine_LineNo","ProcessLine_Creel","ProcessLine_Can","ProcessLine_DoffTime","StandbyCan_Creel","StandbyCan_Can","StandbyCan_DoffTime","Used_DE6429_Kg","Used_DE9785_Kg","Used_DE9832_Kg","Used_Antifoam_Kg","Used_SiliconeSpray_Can","Withdraw_DE6429_Kg","Withdraw_DE9785_Kg","Withdraw_DE9832_Kg","Withdraw_Antifoam_Kg","Withdraw_SiliconeSpray_Can","PackAssembly_Pcs","PCKLine_Bale","PCKLine_Ton","TotalPCK_Bale","TotalPCK_Ton","OT_SpinningLine","OT_LineNo","ShiftA_EngTech","ShiftA_Operator","ShiftB_EngTech","ShiftB_Operator","DayTime_EngTech","DayTime_Operator","TankBefore0800","Reporter","Note","Remark","PercentBlueChip","PercentTio2","PercentMB","RMMix_Tons","ProductTons_D12","ProductTons_D10","ProductTons_D13","ProductTons_D14","NoteFiberLine","Used_SiliconeSpray_Kg","Withdraw_SiliconeSpray_Kg","OT_MonthEngTechTotal","OT_MonthOperatorTotal"],SPINNING:["RecordID","Date","Line","SetIndex","Side","Lot","LineNo","Denier","Cut","Pos","Bale","Tons","Bobbin"],BALE_TRANSFER:["RecordID","Date","Line","Side","Lot","LineNo","Denier","Cut","Pos","Bale","Tons"],WASTE:["RecordID","Date","Line","Group","GroupLineNo","SolidWaste","FreeFall","SpunYarn","SpunTow","UndrawWaste","DrawWaste"],RM:["RecordID","Date","Line","Material","InputType","InputValue","LoadPercent","WithdrawTonsEst"],RM_MIX:["RecordID","Date","Line","Material","Ratio","ActualRatioPercent","Tons"],BOBBIN:["RecordID","Date","Line","Type","Grade","WithdrawKg","ProducedKg","BaleKg","ReceivedKg","Denier"],PCK:["RecordID","Date","Line","PCKLine","Lot","TotalBale","Weight"],STANDBY:["RecordID","Date","Line","Creel","Can","DoffTime"],PROCLINE:["RecordID","Date","Line","LineNo","Creel","Can","DoffTime"],PCK_LINE_SUMMARY:["RecordID","Date","Line","PCKLine","Bale","Ton"],PRODSUM:["RecordID","Date","Line","Denier","Tons"],ISSUE:["RecordID","Date","Line","IssueGroup","IssueImpact"],WASTE_TONS:["RecordID","Date","Line","WasteSetupTons","WasteDrainPolymerSolidTons"]};
   var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
   /* เหมือน cleanValue_: วันที่ → yyyy-MM-dd, เวลาอย่างเดียว (1899-12-30) → HH:mm */
   function clean(v) {
@@ -26,6 +27,45 @@
     var sheet = function (s, f, t) { return rpc('dpr_sheet', { p_sheet: s, p_from: f || null, p_to: t || null }); };
     var ids = function (s) { return rpc('dpr_ids', { p_sheet: s }); };
     return {
+      getRecordFull: function (lineKey, recordId) {
+        if (!LINES[lineKey]) return Promise.resolve({ error: 'ไม่พบไลน์การผลิตนี้: ' + lineKey });
+        return rpc('dpr_rec', { p_id: String(recordId || '') }).then(function (S) {
+          var objs = function (tab, h) { return (S[tab] || []).map(function (r) { var o = {}; h.forEach(function (k) { var v = r[k]; o[k] = clean(v === undefined || v === null ? '' : v); }); return o; }); };
+          var m = objs('Data_Main', H.MAIN);
+          if (!m.length) return { error: 'ไม่พบข้อมูลนี้ อาจถูกลบไปแล้ว (RecordID: ' + recordId + ')' };
+          var raw = S.Data_Main[0], main = m[0];
+          return rpc('dpr_sheet', { p_sheet: 'Data_Main_Elec' }).then(function (el) {
+            el.forEach(function (e) { if (e.RecordID === recordId) { if (e.ElectricitySummaryUnit !== undefined) main.ElectricitySummaryUnit = e.ElectricitySummaryUnit; if (e.ElectricitySpinningUnit !== undefined) main.ElectricitySpinningUnit = e.ElectricitySpinningUnit; } });
+            main._tsMs = raw.Timestamp ? (new Date(raw.Timestamp).getTime() || 0) : 0;
+            return { main: main, spinning: objs('Data_Spinning', H.SPINNING), baleTransfer: objs('Data_BaleTransfer', H.BALE_TRANSFER), waste: objs('Data_Waste', H.WASTE),
+              rm: objs('Data_RM', H.RM), bobbin: objs('Data_Bobbin', H.BOBBIN), pck: objs('Data_PCK', H.PCK), rmMix: objs('Data_RMMix', H.RM_MIX),
+              standbyCan: objs('Data_StandbyCan', H.STANDBY), processLines: objs('Data_ProcessLine', H.PROCLINE),
+              pckLineSummary: objs('Data_PckLineSummary', H.PCK_LINE_SUMMARY), productSummary: objs('Data_ProductSummary', H.PRODSUM),
+              issue: objs('Data_DailyIssue', H.ISSUE)[0] || null, wasteTons: objs('Data_WasteTons', H.WASTE_TONS)[0] || null };
+          });
+        });
+      },
+      getFrHistory: function (lineKey, dateFrom, dateTo) {
+        var label = lineKey ? LINES[lineKey] : null;
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_Extra' }).then(function (rows) {
+          var out = [];
+          rows.forEach(function (r) {
+            var d = String(clean(r.Date === undefined ? '' : r.Date));
+            if (dateFrom && d < dateFrom) return; if (dateTo && d > dateTo) return;
+            if (label && r.Line !== label) return;
+            var p = String(r.RecordID === undefined ? '' : r.RecordID).split('_');
+            out.push({ date: d, line: r.Line === undefined ? '' : r.Line, lineKey: p.length >= 2 ? p[1] : '', reporter: r.Reporter || '' });
+          });
+          out.sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
+          return out;
+        });
+      },
+      getKnownReporters: function () {
+        return Promise.all(['Data_Main', 'Data_PCKCount', 'Data_Energy', 'Data_FR_Extra'].map(function (s) { return rpc('dpr_sheet_all', { p_sheet: s }); })).then(function (res) {
+          var n = {}; res.forEach(function (rows) { rows.forEach(function (r) { var v = String(r.Reporter || '').trim(); if (v) n[v] = true; }); });
+          return Object.keys(n).sort();
+        });
+      },
       getRecordsForDate: function (lineKey, date) {
         if (!LINES[lineKey]) return Promise.reject(new Error('ไม่พบไลน์การผลิตนี้: ' + lineKey));
         var d0 = day(date);
