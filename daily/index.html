@@ -40,8 +40,10 @@ const SHIM = '(' + function (EXEC, SB) {
       return bridge('pckIssuePass', [date, pin, 'delete']).then(function (t) { return rpc('pck_delete', { p_date: date, p_token: t }); });
     }
   };
+  var R2 = window.DPR_READ2 ? window.DPR_READ2(rpc) : {};   /* read2.js: คำสั่งอ่านหน้าประวัติ ฯลฯ */
   function call(fn, args) {
     if (LOCAL[fn]) return LOCAL[fn].apply(null, args);
+    if (R2[fn]) { var p = R2[fn].apply(null, args); if (p) return p.catch(function () { return bridge(fn, args); }); }
     return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
@@ -75,7 +77,8 @@ const SHIM = '(' + function (EXEC, SB) {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error);
     let html = j.result.html;
-    const inject = '<script>' + SHIM + '<\/script>';
+    let r2 = ''; try { r2 = await (await fetch('read2.js', { cache: 'no-cache' })).text(); } catch (e) {}
+    const inject = '<script>' + r2 + '<\/script><script>' + SHIM + '<\/script>';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
     document.open(); document.write(html); document.close();
   } catch (e) {
