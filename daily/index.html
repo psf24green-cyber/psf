@@ -12,9 +12,31 @@
 /* Daily Report บน GitHub — โหลดหน้าจอชุดเดียวกับของเดิมจาก Apps Script แล้วใช้ "สะพาน" (Bridge.gs) แทน google.script.run
    ข้อมูลบันทึกลง Google Sheet เหมือนเดิม + สำเนาเข้า Supabase (ทำในฝั่ง Apps Script) */
 const EXEC = 'https://script.google.com/macros/s/AKfycbw3U6MCLmkwaOnEZ5kbplHpidgfkIBIH-y-lY4aAX2g8xb-7zr3e55gmCOgIi3zUg4R/exec';
+const SB = { url: 'https://vjobjzbyagodjvazwlgt.supabase.co', key: 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82' };
 
-const SHIM = '(' + function (EXEC) {
+const SHIM = '(' + function (EXEC, SB) {
+  /* หน้าที่ย้ายไป Supabase แล้ว (Supabase = หลัก, ชีต = สำเนา ส่งต่อทุก 1 นาที) */
+  function rpc(name, body) {
+    return fetch(SB.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Supabase ' + r.status)); return j; }); });
+  }
+  function bridge(fn, args) {
+    return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
+  }
+  var LOCAL = {
+    getPckCountByDate: function (date) { if (!date) return Promise.reject(new Error('กรุณาเลือกวันที่')); return rpc('pck_get', { p_date: date }); },
+    getPckCountReport: function (from, to) { return rpc('pck_report', { p_from: from || null, p_to: to || null }); },
+    savePckCountRecord: function (date, reporter, rows, pin) {
+      var tok = pin ? bridge('pckIssuePass', [date, pin, 'overwrite']) : Promise.resolve(null);
+      return tok.then(function (t) { return rpc('pck_save', { p_date: date, p_reporter: reporter || '', p_rows: rows || [], p_token: t }); });
+    },
+    deletePckCountRecord: function (date, pin) {
+      return bridge('pckIssuePass', [date, pin, 'delete']).then(function (t) { return rpc('pck_delete', { p_date: date, p_token: t }); });
+    }
+  };
   function call(fn, args) {
+    if (LOCAL[fn]) return LOCAL[fn].apply(null, args);
     return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
@@ -39,7 +61,7 @@ const SHIM = '(' + function (EXEC) {
     host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } },
     history: { push: function () {}, replace: function () {}, setChangeHandler: function () {} }
   };
-}.toString() + ')(' + JSON.stringify(EXEC) + ');';
+}.toString() + ')(' + JSON.stringify(EXEC) + ',' + JSON.stringify(SB) + ');';
 
 (async function () {
   try {
