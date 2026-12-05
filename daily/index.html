@@ -7,6 +7,7 @@
 <style>body{margin:0;font-family:"Sarabun","Noto Sans Thai",sans-serif;background:#f4f6f8;color:#334}#ld{display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:8px}</style>
 </head>
 <body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <div id="ld"><div>กำลังเปิด Daily Report…</div><div id="ldm" style="font-size:13px;color:#889"></div></div>
 <script>
 /* Daily Report บน GitHub — โหลดหน้าจอชุดเดียวกับของเดิมจาก Apps Script แล้วใช้ "สะพาน" (Bridge.gs) แทน google.script.run
@@ -17,8 +18,9 @@ const SB = { url: 'https://vjobjzbyagodjvazwlgt.supabase.co', key: 'sb_publishab
 const SHIM = '(' + function (EXEC, SB) {
   /* หน้าที่ย้ายไป Supabase แล้ว (Supabase = หลัก, ชีต = สำเนา ส่งต่อทุก 1 นาที) */
   function rpc(name, body) {
-    return fetch(SB.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Supabase ' + r.status)); return j; }); });
+    return Promise.resolve(window.__dprToken ? window.__dprToken() : '').then(function (tok) {
+      return fetch(SB.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + (tok || SB.key), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Supabase ' + r.status)); return j; }); });
   }
   function bridge(fn, args) {
     return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
@@ -70,8 +72,37 @@ const SHIM = '(' + function (EXEC, SB) {
   };
 }.toString() + ')(' + JSON.stringify(EXEC) + ',' + JSON.stringify(SB) + ');';
 
+/* ต้องเข้าสู่ระบบก่อน (บัญชีเดียวกับใบสั่งงาน — ชื่อ + PIN 6 หลัก) ข้อมูลใน Supabase เปิดให้เฉพาะผู้ที่เข้าสู่ระบบแล้ว */
+const sbc = supabase.createClient(SB.url, SB.key);
+window.__dprToken = async () => { const { data } = await sbc.auth.getSession(); if (!data.session) { location.reload(); throw new Error('หมดเวลาเข้าสู่ระบบ'); } return data.session.access_token; };
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function login() {
+  const { data } = await sbc.auth.getSession();
+  if (data.session) return;
+  const { data: list } = await sbc.rpc('login_list');
+  await new Promise(done => {
+    document.getElementById('ld').innerHTML = `<div style="background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 12px #0002;width:300px">
+      <h3 style="margin:0 0 12px">Daily Report · เข้าสู่ระบบ</h3>
+      <div>ชื่อ</div><select id="ln" style="width:100%;padding:8px;margin:4px 0 10px"><option value="">— เลือกชื่อ —</option>${(list || []).map(u => `<option value="${esc(u.email)}">${esc(u.name)}</option>`).join('')}</select>
+      <div>PIN 6 หลัก</div><input id="lp" type="password" inputmode="numeric" maxlength="6" style="width:100%;padding:8px;margin:4px 0 10px;box-sizing:border-box">
+      <div id="le" style="color:#c33;min-height:18px;font-size:13px"></div>
+      <button id="lb" style="width:100%;padding:10px;background:#2d6a4f;color:#fff;border:0;border-radius:8px">เข้าสู่ระบบ</button></div>`;
+    const go = async () => {
+      const email = document.getElementById('ln').value, pin = document.getElementById('lp').value.trim(), le = document.getElementById('le');
+      if (!email) return le.textContent = 'เลือกชื่อก่อน';
+      if (!/^\d{6}$/.test(pin)) return le.textContent = 'PIN ต้องเป็นตัวเลข 6 หลัก';
+      const { error } = await sbc.auth.signInWithPassword({ email, password: pin });
+      if (error) return le.textContent = /rate|many/i.test(error.message) ? 'ลองผิดหลายครั้ง รอสักครู่' : 'ชื่อหรือ PIN ไม่ถูกต้อง';
+      document.getElementById('ld').innerHTML = '<div>กำลังเปิด Daily Report…</div><div id="ldm" style="font-size:13px;color:#889"></div>';
+      done();
+    };
+    document.getElementById('lb').onclick = go; document.getElementById('lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+  });
+}
+
 (async function () {
   try {
+    await login();
     document.getElementById('ldm').textContent = 'โหลดหน้าจอจาก Apps Script…';
     const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'getOfflineShell', args: [] }) });
     const j = await r.json();
