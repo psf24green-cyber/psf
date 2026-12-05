@@ -142,6 +142,39 @@
           });
         });
       },
+
+      /* ค่าคงที่ของระบบ (ไม่ต้องอ่านชีต) */
+      getLineOptions: function () {
+        var F = { PSF1: [false, false, true, true, 1], PSF2: [true, false, true, false, 1], PSF3: [false, false, true, true, 2], PSF4: [true, false, true, false, 1], PSF5: [true, false, true, false, 1], PSF9: [false, true, true, false, 1] };
+        return Promise.resolve(Object.keys(LINES).map(function (k) { var f = F[k]; return { key: k, label: LINES[k], hasRM: f[0], hasBobbin: f[1], hasPCK: f[2], hasAccumulated: f[3], finalProductSets: f[4] }; }));
+      },
+      getEnergyMediums: function () {
+        var FL = ['FL1', 'FL2', 'FL3', 'FL4', 'FL5', 'FL9'];
+        return Promise.resolve({ mediums: MEDIUMS.map(function (m) { return { key: m[0], label: m[1], unit: m[2] }; }), lines: EL.map(function (k) { return { key: k, label: LINES[k] || k }; }),
+          flLines: FL.map(function (k, i) { return { key: k, label: k.replace('FL', 'FL-'), pairedWith: EL[i] }; }) });
+      },
+      getMainOperativeMaterialFields: function (lineKey, date) {
+        var out = { fields: { usedDE6429: 0, withdrawDE6429: 0, usedDE9785: 0, withdrawDE9785: 0, usedDE9832: 0, withdrawDE9832: 0, usedAntifoam: 0, withdrawAntifoam: 0, usedSiliconeKg: 0, withdrawSiliconeKg: 0 }, hasRecord: false, multipleRecords: false };
+        if (!LINES[lineKey] || !date) return Promise.resolve(out);
+        var ok = /^\d{4}-\d{2}-\d{2}$/.test(String(date));
+        return sheet('Data_Main', ok ? date : null, ok ? date : null).then(function (rows) {
+          var m = rows.filter(function (r) { if (r.Line !== LINES[lineKey]) return false; var d = r.Date ? new Date(r.Date) : null; return d && !isNaN(d) && ymd(d) === date; });
+          if (m.length > 1) { out.multipleRecords = true; return out; }
+          if (m.length === 1) { var r = m[0], n = function (k) { return Number(r[k] === undefined ? '' : r[k]) || 0; }; out.hasRecord = true;
+            out.fields = { usedDE6429: n('Used_DE6429_Kg'), withdrawDE6429: n('Withdraw_DE6429_Kg'), usedDE9785: n('Used_DE9785_Kg'), withdrawDE9785: n('Withdraw_DE9785_Kg'), usedDE9832: n('Used_DE9832_Kg'), withdrawDE9832: n('Withdraw_DE9832_Kg'),
+              usedAntifoam: n('Used_Antifoam_Kg'), withdrawAntifoam: n('Withdraw_Antifoam_Kg'), usedSiliconeKg: n('Used_SiliconeSpray_Kg'), withdrawSiliconeKg: n('Withdraw_SiliconeSpray_Kg') }; }
+          return out;
+        });
+      },
+      getBaleTransferGradeToday: function (lineKey, date) {
+        if (!LINES[lineKey]) return null;
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_BaleTransfer' }).then(function (rows) {
+          var out = { A1: { bale: 0, tons: 0 }, B: { bale: 0, tons: 0 }, C: { bale: 0, tons: 0 }, D: { bale: 0, tons: 0 } };
+          rows.forEach(function (r) { if (r.Line !== LINES[lineKey]) return; if (String(clean(r.Date === undefined ? '' : r.Date)) !== date) return; var p = r.Pos; if (!out[p]) return;
+            out[p].bale += Number(r.Bale === undefined ? '' : r.Bale) || 0; out[p].tons += Number(r.Tons === undefined ? '' : r.Tons) || 0; });
+          return out;
+        });
+      },
       getPckLineSummary: function (date) {
         return rpc('pck_get', { p_date: date }).then(function (data) {
           var s = { A: { bale: 0, weight: 0 }, B: { bale: 0, weight: 0 }, C: { bale: 0, weight: 0 }, D: { bale: 0, weight: 0 }, E: { bale: 0, weight: 0 } }, g = { bale: 0, weight: 0 };
