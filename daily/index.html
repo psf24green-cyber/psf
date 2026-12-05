@@ -40,7 +40,7 @@ const SHIM = '(' + function (EXEC, SB) {
       return bridge('pckIssuePass', [date, pin, 'delete']).then(function (t) { return rpc('pck_delete', { p_date: date, p_token: t }); });
     }
   };
-  var R2 = window.DPR_READ2 ? window.DPR_READ2(rpc) : {};   /* read2.js: คำสั่งอ่านหน้าประวัติ ฯลฯ */
+  var R2 = window.DPR_READ2 ? window.DPR_READ2(rpc, bridge) : {};   /* read2.js: คำสั่งอ่านหน้าประวัติ ฯลฯ */
   function call(fn, args) {
     if (LOCAL[fn]) return LOCAL[fn].apply(null, args);
     if (R2[fn]) { var p = R2[fn].apply(null, args); if (p) return p.catch(function () { return bridge(fn, args); }); }
