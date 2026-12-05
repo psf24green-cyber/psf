@@ -146,6 +146,8 @@ function accButton() {
 (async function () {
   try {
     await login();
+    /* ชื่อที่แสดงของ Work Space เดิมเก็บใน localStorage 'psf_dn' (แยกตามเครื่อง/เว็บ) → ตั้งจากชื่อบัญชีเข้าสู่ระบบ */
+    try { const me = (await sbc.rpc('acc_me')).data; if (me && me.name) localStorage.setItem('psf_dn', me.name); } catch (e) {}
     document.getElementById('ldm').textContent = 'โหลดหน้าจอจาก Apps Script…';
     const res = await post('__shell', []);
     let html = res.html;
