@@ -84,6 +84,57 @@
       });
     };
     return {
+
+      getPckLineSummary: function (date) {
+        return rpc('pck_get', { p_date: date }).then(function (data) {
+          var s = { A: { bale: 0, weight: 0 }, B: { bale: 0, weight: 0 }, C: { bale: 0, weight: 0 }, D: { bale: 0, weight: 0 }, E: { bale: 0, weight: 0 } }, g = { bale: 0, weight: 0 };
+          if (data) data.rows.forEach(function (r) { var k = String(r.pckLine || '').trim().toUpperCase(), b = Number(r.totalBale) || 0, w = Number(r.weight) || 0;
+            if (s[k]) { s[k].bale += b; s[k].weight = r2(s[k].weight + w); } g.bale += b; g.weight = r2(g.weight + w); });
+          s.TOTAL = g; return s;
+        });
+      },
+      getPckLineLotSummary: function (date) {
+        return rpc('pck_get', { p_date: date }).then(function (data) {
+          var out = [], map = {};
+          if (data) data.rows.forEach(function (r) { var pl = String(r.pckLine || '').trim().toUpperCase(); if (!pl) return; var lot = String(r.lot || '').trim(), k = pl + '|' + lot.toUpperCase();
+            if (!map[k]) { map[k] = { pckLine: pl, lot: lot, bale: 0, weight: 0 }; out.push(map[k]); } map[k].bale += Number(r.totalBale) || 0; map[k].weight = r2(map[k].weight + (Number(r.weight) || 0)); });
+          return out;
+        });
+      },
+      getProductionTonsForDate: function (date) {
+        var out = {}; EL.forEach(function (k) { out[k] = 0; });
+        if (!date) return Promise.resolve(out);
+        return Promise.all([sheet('Data_Main', date, date), rpc('dpr_sheet_all', { p_sheet: 'Data_ProductSummary' })]).then(function (res) {
+          var rec = {};
+          res[0].forEach(function (r) { var d = r.Date ? new Date(r.Date) : null; if (!d || isNaN(d) || ymd(d) !== date) return; var k = KEY[r.Line]; if (k) rec[r.RecordID] = k; });
+          if (!Object.keys(rec).length) return out;
+          res[1].forEach(function (r) { var k = rec[r.RecordID]; if (!k || !(k in out)) return; out[k] += Number(r.Tons === undefined ? '' : r.Tons) || 0; });
+          Object.keys(out).forEach(function (k) { out[k] = r2(out[k]); });
+          return out;
+        });
+      },
+      getLineBaseline: function (lineKey, date) {
+        if (!LINES[lineKey] || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return Promise.resolve({ n: 0 });
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_DailySummary' }).then(function (rows) {
+          if (!rows.length) return { n: 0 };
+          var med = function (arr) { if (!arr.length) return null; var a = arr.slice().sort(function (x, y) { return x - y; }), m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+          var list = [];
+          rows.forEach(function (r) {
+            if (r.Line !== lineKey) return; var d = String(r.Date === undefined ? '' : r.Date).trim(); if (!d || d >= date) return;
+            var poly = Number(r.PolymerTons === undefined ? '' : r.PolymerTons) || 0; if (poly <= 0) return;
+            var agg = {}; try { agg = r.AggJSON ? JSON.parse(r.AggJSON) : {}; } catch (e) { agg = {}; }
+            var prod = 0; Object.keys(agg.prodByDenier || {}).forEach(function (k) { prod += Number(agg.prodByDenier[k]) || 0; });
+            var waste = 0; Object.keys(agg.wasteTotals || {}).forEach(function (k) { waste += Number(agg.wasteTotals[k]) || 0; });
+            list.push({ date: d, poly: poly, prod: prod, waste: waste });
+          });
+          list.sort(function (a, b) { return a.date < b.date ? 1 : -1; }); list = list.slice(0, 14);
+          var out = { n: list.length, from: list.length ? list[list.length - 1].date : '', to: list.length ? list[0].date : '' };
+          out.polymer = med(list.map(function (x) { return x.poly; }));
+          var p = list.map(function (x) { return x.prod; }).filter(function (v) { return v > 0; }), w = list.map(function (x) { return x.waste; }).filter(function (v) { return v > 0; });
+          out.prod = p.length >= 5 ? med(p) : null; out.waste = w.length >= 5 ? med(w) : null;
+          return out;
+        });
+      },
       getMonthCompleteness: function (m) {
         return rpc('dpr_home', { p_month: m || null }).then(function (h) { var c = h.completeness;
           return { month: c.month, days: c.days, lines: c.lines.map(function (l) { return { key: l.key, label: l.label, hasFrReport: l.hasFrReport, df: l.df, fr: l.fr }; }) }; });
