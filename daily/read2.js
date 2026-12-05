@@ -83,7 +83,72 @@
         return { engTech: r2(e), operator: r2(o) };
       });
     };
+
+    var FRH = { CONFIG: ["Line","Target_FLTotal_First","Target_FLTotal_Final","Target_AGrade_First","Target_AGrade_Final","Target_NonAGrade_First","Target_NonAGrade_Final","Target_Waste_First","Target_Waste_Final","Target_FibreProd_First","Target_FibreProd_Final","Cal_1_2den_LineA","Cal_1_2den_LineB","Cal_1_2den_FL1","Cal_1_2den_FL2","Cal_1_4den_LineA","Cal_1_4den_LineB","Cal_1_4den_FL1","Cal_1_4den_FL2","Cal_1_0den_LineA","Cal_1_0den_LineB","Cal_1_0den_FL1","Cal_1_0den_FL2","WIP_MonthStart_Spinning","Throughput_1_2den","Throughput_1_4den","Throughput_1_0den","WIP_Position","ProductGroups","FiberLines","Cal_Spinning_Line"],
+      EXTRA: ["RecordID","Date","Line","Reporter","Timestamp","Req_Oakite","Cons_Oakite","Req_NaOH","Cons_NaOH","Req_Gasket","Cons_Gasket","Req_Seasand","Cons_Seasand","Req_MetalSand","Cons_MetalSand","Req_Filter","Cons_Filter","Req_BaleCover","Cons_BaleCover","Req_SteelWire","Cons_SteelWire","Req_Strap16","Cons_Strap16","Req_Strap19","Cons_Strap19","Req_LabelPaper","Cons_LabelPaper","WIP_InPipeLine_Ton","WIP_TowCanTraverse_Bale","WIP_TowCanTraverse_Ton","PT_A1_Bales","PT_A1_Ton","PT_B_Bales","PT_B_Ton","PT_C_Bales","PT_C_Ton","PT_D_Bales","PT_D_Ton","MP_Manager_Plan","MP_Manager_Present","MP_AsstManager_Plan","MP_AsstManager_Present","MP_Day_LT_Plan","MP_Day_LT_Present","MP_Day_LT_Holiday","MP_Day_LT_Leave","MP_Day_LT_OT_Hr","MP_Day_LT_OT_Baht","MP_Day_Op_Plan","MP_Day_Op_Present","MP_Day_Op_Holiday","MP_Day_Op_Leave","MP_Day_Op_OT_Hr","MP_Day_Op_OT_Baht","MP_TeamA_LT_Plan","MP_TeamA_LT_Present","MP_TeamA_LT_Holiday","MP_TeamA_LT_Leave","MP_TeamA_LT_OT_Hr","MP_TeamA_LT_OT_Baht","MP_TeamA_Op_Plan","MP_TeamA_Op_Present","MP_TeamA_Op_Holiday","MP_TeamA_Op_Leave","MP_TeamA_Op_OT_Hr","MP_TeamA_Op_OT_Baht","MP_TeamB_LT_Plan","MP_TeamB_LT_Present","MP_TeamB_LT_Holiday","MP_TeamB_LT_Leave","MP_TeamB_LT_OT_Hr","MP_TeamB_LT_OT_Baht","MP_TeamB_Op_Plan","MP_TeamB_Op_Present","MP_TeamB_Op_Holiday","MP_TeamB_Op_Leave","MP_TeamB_Op_OT_Hr","MP_TeamB_Op_OT_Baht"],
+      MATERIAL: ["RecordID","Date","Line","MaterialName","Unit","Requisition","Consumption","Adjustment","Group"],
+      WIP_FL2: ["RecordID","Date","Line","FiberLine","ProcessedCan_Bale","ProcessedCan_Ton","TowInDryer_Ton","StandbyCan_Bale","StandbyCan_Ton","NonTransferBale_Bale","NonTransferBale_Ton"] };
+    var frRows = function (sheetName, hdr, lineKey, date) {
+      return rpc('dpr_rec', { p_id: 'FRX_' + lineKey + '_' + date }).then(function (S) {
+        return (S[sheetName] || []).map(function (r) { var o = {}; hdr.forEach(function (h) { var v = r[h]; o[h] = clean(v === undefined || v === null ? '' : v); }); return o; });
+      });
+    };
     var this_ = {
+      /* ===== หน้า PSF Daily Report ===== */
+      getFullReportLineOptions: function () { return Promise.resolve(['PSF1', 'PSF3', 'PSF2', 'PSF4', 'PSF5', 'PSF9'].map(function (k) { return { key: k, label: LINES[k] || k }; })); },
+      getFullReportConfig: function (lineKey) {
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_Config' }).then(function (rows) {
+          var r = rows.filter(function (x) { return x.Line === lineKey; })[0]; if (!r) return Promise.reject(new Error('no config'));   /* ไม่มีแถว → ใช้ค่าเริ่มต้นของเดิม */
+          var o = {}; FRH.CONFIG.forEach(function (h) { o[h] = r[h] === undefined ? '' : r[h]; }); return o;
+        });
+      },
+      getFullReportExtra: function (lineKey, date) {
+        var id = 'FRX_' + lineKey + '_' + date;
+        return rpc('dpr_rec', { p_id: id }).then(function (S) {
+          var rows = S.Data_FR_Extra || []; if (!rows.length) return null;
+          var raw = rows[rows.length - 1], src = rows[0], o = {};
+          FRH.EXTRA.forEach(function (h) { var v = src[h]; o[h] = clean(v === undefined || v === null ? '' : v); });
+          o._tsMs = raw.Timestamp ? (new Date(raw.Timestamp).getTime() || 0) : 0;
+          if (o._tsMs || o.Timestamp) { var d = o._tsMs ? new Date(o._tsMs) : new Date(o.Timestamp); o.TimestampDisplay = isNaN(d) ? '' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+          return o;
+        });
+      },
+      getFullReportMaterials: function (lineKey, date) {
+        return frRows('Data_FR_Material', FRH.MATERIAL, lineKey, date).then(function (rows) { return rows.map(function (r) { return { name: r.MaterialName, unit: r.Unit, requisition: r.Requisition, consumption: r.Consumption, adjustment: r.Adjustment, group: r.Group || '' }; }); });
+      },
+      getFrWipFL2Lines: function (lineKey, date) {
+        return frRows('Data_FR_WipFL2Lines', FRH.WIP_FL2, lineKey, date).then(function (rows) { return rows.map(function (r) {
+          return { fiberLine: r.FiberLine, processedCanBale: r.ProcessedCan_Bale, processedCanTon: r.ProcessedCan_Ton, towInDryerTon: r.TowInDryer_Ton, standbyCanBale: r.StandbyCan_Bale, standbyCanTon: r.StandbyCan_Ton, nonTransferBaleBale: r.NonTransferBale_Bale, nonTransferBaleTon: r.NonTransferBale_Ton }; }); });
+      },
+      getFrThroughputExtra: function (lineKey) {
+        if (!LINES[lineKey]) return null;
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_ThroughputExtra' }).then(function (rows) { var out = [];
+          rows.forEach(function (r) { if (r.Line === LINES[lineKey]) out.push({ name: r.Name === undefined ? '' : r.Name, refBase: r.RefBase === undefined ? '' : r.RefBase, value: Number(r.Value === undefined ? '' : r.Value) || 0 }); }); return out; });
+      },
+      getFrWipMonthStartLines: function (lineKey) {
+        if (!LINES[lineKey]) return null;
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_WipMonthStartLines' }).then(function (rows) { var out = {};
+          rows.forEach(function (r) { if (r.Line === LINES[lineKey]) out[r.FiberLineName === undefined ? '' : r.FiberLineName] = Number(r.Value === undefined ? '' : r.Value) || 0; }); return out; });
+      },
+      getFrOperativeMaterialByGroup: function (lineKey, date) {
+        return frRows('Data_FR_Material', FRH.MATERIAL, lineKey, date).then(function (rows) {
+          var all = {}; rows.forEach(function (r) { var n = r.MaterialName, g = r.Group || ''; if (!all[n]) all[n] = {};
+            all[n][g] = { requisition: Number(r.Requisition) || 0, consumption: Number(r.Consumption) || 0, adjustment: Number(r.Adjustment) || 0, unit: r.Unit }; });
+          var out = {}; ['DE 6429', 'DE 9785', 'DE 9832', 'Despumol PM', 'Silicone Spray'].forEach(function (n) { out[n] = all[n] || {}; }); return out;
+        });
+      },
+      getFrGroupProduction: function (lineKey, date) {
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FRGroupProduction' }).then(function (rows) { var out = {}, label = LINES[lineKey] || null;
+          rows.forEach(function (r) { if (r.Line !== label) return; if (String(r.Date === undefined ? '' : r.Date).trim().slice(0, 10) !== date) return; out[r.Group === undefined ? '' : r.Group] = Number(r.Tons === undefined ? '' : r.Tons) || 0; }); return out; });
+      },
+      getFrMaterialMonthStart: function (lineKey, month) {
+        if (!LINES[lineKey]) return null;
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_MaterialMonthStart' }).then(function (rows) { var out = {};
+          rows.forEach(function (r) { var m = String(r.Month === undefined ? '' : r.Month).trim(); if (/^\d{4}-\d{2}-\d{2}/.test(m)) m = m.slice(0, 7);
+            if (String(r.Line === undefined ? '' : r.Line).trim() === LINES[lineKey] && m === String(month).trim()) out[String(r.MaterialName === undefined ? '' : r.MaterialName).trim()] = Number(r.LastInventoryMonthStart === undefined ? '' : r.LastInventoryMonthStart) || 0; });
+          return out; });
+      },
+
 
 
       /* หน้าตรวจข้อมูล: คำนวณจาก Supabase · ค่าตั้งเกณฑ์ + สุขภาพระบบ ขอจาก Apps Script (dprCheckMeta) พร้อมกัน */
