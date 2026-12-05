@@ -100,6 +100,77 @@ async function login() {
   });
 }
 
+/* ===== บัญชีของฉัน + จัดการผู้ใช้ (ผู้ดูแล) — บัญชีชุดเดียวกับใบสั่งงาน ===== */
+async function accRpc(n, b) { const { data, error } = await sbc.rpc(n, b || {}); if (error) throw new Error(error.message); return data; }
+function accBox(html) {
+  let m = document.getElementById('accM'); if (m) m.remove();
+  m = document.createElement('div'); m.id = 'accM';
+  m.style.cssText = 'position:fixed;inset:0;background:#0006;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:Sarabun,sans-serif';
+  m.innerHTML = '<div style="background:#fff;padding:20px;border-radius:12px;width:min(560px,94vw);max-height:88vh;overflow:auto;color:#334">' + html + '</div>';
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m); return m;
+}
+const IN = 'style="width:100%;padding:7px;margin:3px 0 8px;box-sizing:border-box"', BT = 'style="padding:8px 14px;margin:4px 4px 0 0;border:0;border-radius:8px;background:#2d6a4f;color:#fff;cursor:pointer"', BT2 = 'style="padding:8px 14px;margin:4px 4px 0 0;border:1px solid #bbb;border-radius:8px;background:#fff;cursor:pointer"';
+async function accOpen() {
+  const me = await accRpc('acc_me');
+  const m = accBox(`<h3 style="margin:0 0 10px">บัญชีของฉัน</h3>
+    <div style="color:#889;font-size:13px;margin-bottom:8px">ฝ่าย ${esc(me.role)} · บัญชีเดียวกับใบสั่งงาน</div>
+    <div>ชื่อที่แสดง</div><input id="aN" ${IN} value="${esc(me.name)}">
+    <div>PIN เดิม</div><input id="aO" type="password" inputmode="numeric" maxlength="6" ${IN}>
+    <div>PIN ใหม่ (ตัวเลข 6 หลัก)</div><input id="a1" type="password" inputmode="numeric" maxlength="6" ${IN}>
+    <div>ยืนยัน PIN ใหม่</div><input id="a2" type="password" inputmode="numeric" maxlength="6" ${IN}>
+    <div id="aE" style="min-height:18px;font-size:13px;color:#c33"></div>
+    <button id="aS" ${BT}>บันทึก</button>${me.role === 'admin' ? `<button id="aU" ${BT2}>จัดการผู้ใช้</button>` : ''}<button id="aX" ${BT2}>ออกจากระบบ</button><button id="aC" ${BT2}>ปิด</button>`);
+  const $ = id => m.querySelector('#' + id), msg = (t, ok) => { $('aE').style.color = ok ? '#2d6a4f' : '#c33'; $('aE').textContent = t; };
+  $('aC').onclick = () => m.remove();
+  $('aX').onclick = async () => { await sbc.auth.signOut(); location.reload(); };
+  if ($('aU')) $('aU').onclick = admOpen;
+  $('aS').onclick = async () => {
+    try {
+      const n = $('aN').value.trim(), o = $('aO').value.trim(), a = $('a1').value.trim(), b = $('a2').value.trim();
+      if (n !== me.name) await accRpc('acc_set_name', { p_name: n });
+      if (a || b || o) {
+        if (!/^\d{6}$/.test(a)) return msg('PIN ใหม่ต้องเป็นตัวเลข 6 หลัก');
+        if (a !== b) return msg('PIN ใหม่สองช่องไม่ตรงกัน');
+        await accRpc('acc_change_pin', { p_old: o, p_new: a });
+        $('aO').value = $('a1').value = $('a2').value = '';
+      }
+      me.name = n; msg('บันทึกแล้ว', true);
+    } catch (e) { msg(e.message); }
+  };
+}
+const ROLES = ['ขาย', 'หัวหน้าขาย', 'ผลิต', 'admin'];
+async function admOpen() {
+  const list = await accRpc('adm_users');
+  const sel = (v, id) => `<select data-k="role" ${id ? '' : 'id="nR"'} style="padding:5px">${ROLES.map(r => `<option ${r === v ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  const m = accBox(`<h3 style="margin:0 0 10px">จัดการผู้ใช้</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;border-bottom:1px solid #ddd"><th>ชื่อ</th><th>ฝ่าย</th><th>ใช้งาน</th><th></th></tr>
+    ${list.map(u => `<tr data-id="${u.id}" style="border-bottom:1px solid #eee"><td><input data-k="name" value="${esc(u.name)}" style="width:100%;padding:5px;box-sizing:border-box"></td>
+      <td>${sel(u.role, 1)}</td><td style="text-align:center"><input data-k="active" type="checkbox" ${u.active ? 'checked' : ''}></td>
+      <td style="white-space:nowrap"><button data-a="save" ${BT}>บันทึก</button><button data-a="pin" ${BT2}>รีเซ็ต PIN</button></td></tr>`).join('')}</table>
+    <h4 style="margin:16px 0 6px">+ เพิ่มผู้ใช้</h4>
+    <input id="nN" placeholder="ชื่อ" style="padding:6px"> ${sel('ผลิต')} <input id="nP" placeholder="PIN 6 หลัก" inputmode="numeric" maxlength="6" style="padding:6px;width:110px"> <button id="nA" ${BT}>เพิ่ม</button>
+    <div id="uE" style="min-height:18px;font-size:13px;color:#c33;margin-top:6px"></div><button id="uB" ${BT2}>กลับ</button>`);
+  const msg = (t, ok) => { const e = m.querySelector('#uE'); e.style.color = ok ? '#2d6a4f' : '#c33'; e.textContent = t; };
+  m.querySelector('#uB').onclick = accOpen;
+  m.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const tr = b.closest('tr'), id = tr.dataset.id, g = k => tr.querySelector(`[data-k="${k}"]`);
+    try {
+      if (b.dataset.a === 'save') { await accRpc('adm_update', { p_id: id, p_name: g('name').value, p_role: g('role').value, p_active: g('active').checked }); msg('บันทึก ' + g('name').value + ' แล้ว', true); }
+      else { const p = prompt('PIN ใหม่ 6 หลักของ ' + g('name').value); if (p == null) return; await accRpc('adm_reset_pin', { p_id: id, p_pin: p.trim() }); msg('รีเซ็ต PIN ของ ' + g('name').value + ' แล้ว — แจ้งให้เจ้าตัวเปลี่ยนเองภายหลัง', true); }
+    } catch (e) { msg(e.message); }
+  });
+  m.querySelector('#nA').onclick = async () => {
+    try { await accRpc('adm_add_user', { p_name: m.querySelector('#nN').value, p_role: m.querySelector('#nR').value, p_pin: m.querySelector('#nP').value.trim() }); admOpen(); }
+    catch (e) { msg(e.message); }
+  };
+}
+function accButton() {
+  const b = document.createElement('button'); b.textContent = '👤 บัญชี';
+  b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:99998;padding:7px 12px;border:0;border-radius:18px;background:#2d6a4fdd;color:#fff;font-size:13px;cursor:pointer;box-shadow:0 2px 6px #0003';
+  b.onclick = () => accOpen().catch(e => alert(e.message)); document.body.appendChild(b);
+}
+
 (async function () {
   try {
     await login();
@@ -112,6 +183,7 @@ async function login() {
     const inject = '<script>' + r2 + '<\/script><script>' + SHIM + '<\/script>';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
     document.open(); document.write(html); document.close();
+    setTimeout(accButton, 800);
   } catch (e) {
     document.getElementById('ld').innerHTML = '<div>เปิด Daily Report ไม่สำเร็จ: ' + String(e.message || e).replace(/</g, '&lt;') +
       '</div><a href="' + EXEC + '">เปิดแบบเดิม (Apps Script)</a>';
