@@ -96,6 +96,42 @@
     var this_ = {
       /* ===== หน้า PSF Daily Report ===== */
       getFullReportLineOptions: function () { return Promise.resolve(['PSF1', 'PSF3', 'PSF2', 'PSF4', 'PSF5', 'PSF9'].map(function (k) { return { key: k, label: LINES[k] || k }; })); },
+
+      getFrMaterialNamesForDay1: function (lineKey, date) {
+        return frRows('Data_FR_Material', FRH.MATERIAL, lineKey, String(date).slice(0, 8) + '01').then(function (rows) { return rows.map(function (r) { return { name: r.MaterialName, unit: r.Unit }; }); });
+      },
+      getFrMaterialNamesForPrevMonth: function (lineKey, date) {
+        if (!LINES[lineKey]) return null;
+        var d = new Date(date + 'T00:00:00'); d.setDate(0); var pm = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_Material' }).then(function (rows) { var seen = {}, out = [];
+          rows.forEach(function (r) { if (r.Line !== LINES[lineKey]) return; if (String(clean(r.Date === undefined ? '' : r.Date)).slice(0, 7) !== pm) return;
+            var n = r.MaterialName; if (!n || seen[n]) return; seen[n] = true; out.push({ name: n, unit: r.Unit === undefined ? '' : r.Unit }); });
+          return out; });
+      },
+      getFrMaterialCategoryMap: function (lineKey, month) {
+        if (!LINES[lineKey]) return null;
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_MaterialMonthStart' }).then(function (rows) {
+          var v = function (r, k) { var x = r[k]; return x === undefined || x === null ? '' : x; }, mo = function (r) { var m = String(v(r, 'Month')).trim(); return /^\d{4}-\d{2}-\d{2}/.test(m) ? m.slice(0, 7) : m; };
+          var out = {}, cur = {}, label = LINES[lineKey];
+          rows.forEach(function (r) { if (String(v(r, 'Line')).trim() === label && mo(r) === String(month).trim()) { var nm = String(v(r, 'MaterialName')).trim(); out[nm] = String(v(r, 'Category')).trim() === 'RM' ? 'RM' : ''; cur[nm] = true; } });
+          var p = String(month).split('-'), y = Number(p[0]), m = Number(p[1]);
+          if (y && m) { var pm = (m === 1 ? y - 1 : y) + '-' + pad(m === 1 ? 12 : m - 1);
+            rows.forEach(function (r) { var nm = String(v(r, 'MaterialName')).trim(); if (String(v(r, 'Line')).trim() === label && mo(r) === pm && !cur[nm]) out[nm] = String(v(r, 'Category')).trim() === 'RM' ? 'RM' : ''; }); }
+          return out; });
+      },
+      getFrProcLineNos: function (lineKey, date) {
+        if (!LINES[lineKey] || !date) return Promise.resolve([]);
+        var out = [], idx = {};
+        var add = function (no, can) { var nos = String(no == null ? '' : no).split('/'), cans = String(can == null ? '' : can).split('/');
+          nos.forEach(function (x, i) { x = x.trim(); if (!x) return; var n = Number(String(cans.length === nos.length ? cans[i] : (nos.length === 1 ? can : '')).trim());
+            if (idx[x] === undefined) { idx[x] = out.length; out.push({ no: x, can: '' }); }
+            if (isFinite(n) && String(cans[i] == null ? '' : cans[i]).trim() !== '') out[idx[x]].can = (Number(out[idx[x]].can) || 0) + n; }); };
+        return this_.getRecordsForDate(lineKey, date).then(function (recs) {
+          return Promise.all(recs.map(function (r) { return this_.getRecordFull(lineKey, r.recordId); })).then(function (fulls) {
+            fulls.forEach(function (f) { if (f.error) return; var pl = f.processLines || []; if (pl.length) pl.forEach(function (p) { add(p.LineNo, p.Can); }); else if (f.main) add(f.main.ProcessLine_LineNo, f.main.ProcessLine_Can); });
+            return out; });
+        });
+      },
       getFullReportConfig: function (lineKey) {
         return rpc('dpr_sheet_all', { p_sheet: 'Data_FR_Config' }).then(function (rows) {
           var r = rows.filter(function (x) { return x.Line === lineKey; })[0]; if (!r) return Promise.reject(new Error('no config'));   /* ไม่มีแถว → ใช้ค่าเริ่มต้นของเดิม */
