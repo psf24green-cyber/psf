@@ -26,7 +26,111 @@
   function make(rpc) {
     var sheet = function (s, f, t) { return rpc('dpr_sheet', { p_sheet: s, p_from: f || null, p_to: t || null }); };
     var ids = function (s) { return rpc('dpr_ids', { p_sheet: s }); };
+
+    var EL = ['PSF1', 'PSF2', 'PSF3', 'PSF4', 'PSF5', 'PSF9'];
+    var MEDIUMS = [["FreshWater","FRESH WATER","M3/d"],["SoftWater","SOFT WATER","M3/d"],["DeminWater","DEMIN WATER","M3/d"],["CoolingWater","COOLING WATER","M3/d"],["ChilledWater","CHILLED WATER","M3/d"],["CompressedAir1","COMPRESSED AIR (1)","Nm3/d"],["CompressedAir2","COMPRESSED AIR (2)","Nm3/d"],["InstrumentAir","INSTRUMENT AIR","Nm3/d"],["Nitrogen","NITROGEN","Nm3/d"],["SteamFuelOil","STEAM (FUEL OIL)","Ton/d"],["SteamGas","STEAM (GAS)","Ton/d"],["FuelOil","FUEL OIL","lt/d"],["LngGas","LNG GAS","kg/d"],["WasteWater","WASTE WATER","M3/d"]];
+    var r2 = function (n) { return Math.round((n + Number.EPSILON) * 100) / 100; };
+    var eDay = function (v) { if (!v) return ''; var d = new Date(v); if (isNaN(d)) return ''; return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    var energyAll = function () { return Promise.all(['Data_Energy_Live', 'Data_EnergyRatio_Live', 'Data_EnergyAlloc_Live'].map(function (s) { return rpc('dpr_sheet_all', { p_sheet: s }); })).then(function (x) { return { e: x[0], r: x[1], a: x[2] }; }); };
+    var allocOf = function (A) { var out = {}; A.forEach(function (r) { var rec = out[r.RecordID] = out[r.RecordID] || {}, o = { head: {}, tail: {} }; EL.forEach(function (k) { o.head[k] = Number(r['Head_' + k] === undefined ? '' : r['Head_' + k]) || 0; o.tail[k] = Number(r['Tail_' + k] === undefined ? '' : r['Tail_' + k]) || 0; }); rec[r.MediumKey] = o; }); return out; };
+    var shares = function (al, mk, ra) { var a = al && al[mk], out = {}; if (a) { var t = 0; EL.forEach(function (k) { t += (a.head[k] || 0) + (a.tail[k] || 0); }); if (t > 0) { EL.forEach(function (k) { out[k] = ((a.head[k] || 0) + (a.tail[k] || 0)) / t; }); return out; } } EL.forEach(function (k) { out[k] = ((ra && Number(ra[k])) || 0) / 100; }); return out; };
+    var monthData = function (E, ym) {
+      var r = {}, t = {}, a = {}, al = allocOf(E.a);
+      E.r.forEach(function (row) { var d = eDay(row.Date); if (!d || d.slice(0, 7) !== ym) return; var o = {}; EL.forEach(function (k) { o[k] = parseFloat(row['Ratio_' + k]) || 0; }); r[d] = o; });
+      E.e.forEach(function (row) { var d = eDay(row.Date); if (!d || d.slice(0, 7) !== ym) return; t[d] = t[d] || {}; t[d][row.MediumKey] = parseFloat(row.TODAY) || 0; });
+      Object.keys(t).forEach(function (d) { if (al['ENERGY_' + d]) a[d] = al['ENERGY_' + d]; });
+      return { r: r, t: t, a: a };
+    };
     return {
+      getEnergyReport: function (dateFrom, dateTo) {
+        return energyAll().then(function (E) {
+          var empty = { rows: [], summaryByMedium: {}, summaryByLine: {}, grandTotalCost: 0, dayCount: 0 };
+          if (!E.e.length) return empty;
+          var inR = function (d) { if (!d) return false; if (dateFrom && d < dateFrom) return false; if (dateTo && d > dateTo) return false; return true; };
+          var ratiosByRecord = {}; E.r.forEach(function (row) { var o = {}; EL.forEach(function (k) { o[k] = parseFloat(row['Ratio_' + k]) || 0; }); ratiosByRecord[row.RecordID] = o; });
+          var allocByRec = allocOf(E.a);
+          var rows = [], sm = {}, sl = {}, gt = 0, ud = {};
+          EL.forEach(function (k) { sl[k] = { cost: 0 }; });
+          E.e.forEach(function (row) {
+            var dStr = eDay(row.Date); if (!dStr || !inR(dStr)) return;
+            var mk = row.MediumKey, ml = row.MediumLabel, unit = row.Unit;
+            var avr = parseFloat(row.AVR) || 0, yest = parseFloat(row.YEST) || 0, today = parseFloat(row.TODAY) || 0, acc = parseFloat(row.ACC) || 0, up = parseFloat(row.UnitPrice) || 0;
+            var u = row.UtCostB, ut = (u === '' || u === null || u === undefined) ? NaN : parseFloat(String(u).replace(/,/g, ''));
+            var tc = isNaN(ut) ? r2(today * up) : r2(ut);
+            rows.push({ date: dStr, reporter: row.Reporter || '', mediumKey: mk, mediumLabel: ml, unit: unit, avr: avr, yest: yest, today: today, acc: acc, unitPrice: up, totalCost: tc });
+            if (!sm[mk]) sm[mk] = { mediumLabel: ml, unit: unit, sumToday: 0, sumCost: 0 };
+            sm[mk].sumToday = r2(sm[mk].sumToday + today); sm[mk].sumCost = r2(sm[mk].sumCost + tc);
+            var shr = shares(allocByRec[row.RecordID], mk, ratiosByRecord[row.RecordID] || {});
+            EL.forEach(function (k) { sl[k].cost = r2(sl[k].cost + tc * shr[k]); });
+            gt = r2(gt + tc); ud[dStr] = true;
+          });
+          rows.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+          return { rows: rows, summaryByMedium: sm, summaryByLine: sl, grandTotalCost: gt, dayCount: Object.keys(ud).length };
+        });
+      },
+      getEnergySteamAccountingReport: function (ym) {
+        if (!ym) return Promise.reject(new Error('กรุณาเลือกเดือน'));
+        return energyAll().then(function (E) {
+          var md = monthData(E, ym), fo = {}, gs = {};
+          EL.forEach(function (k) { fo[k] = 0; gs[k] = 0; });
+          Object.keys(md.t).forEach(function (d) {
+            var ra = md.r[d], al = md.a[d]; if (!ra && !al) return;
+            var m = md.t[d], f = m.SteamFuelOil || 0, g = m.SteamGas || 0, sF = shares(al, 'SteamFuelOil', ra), sG = shares(al, 'SteamGas', ra);
+            EL.forEach(function (k) { fo[k] = r2(fo[k] + f * sF[k]); gs[k] = r2(gs[k] + g * sG[k]); });
+          });
+          var rows = EL.map(function (k) { return { lineKey: k, lineLabel: LINES[k], fuelOilTons: fo[k], lngGasTons: gs[k] }; });
+          var gF = r2(EL.reduce(function (s, k) { return s + fo[k]; }, 0)), gG = r2(EL.reduce(function (s, k) { return s + gs[k]; }, 0));
+          return { yearMonth: ym, rows: rows, grandFuelOil: gF, grandGas: gG, grandTotal: r2(gF + gG) };
+        });
+      },
+      getEnergyMonthlyLineDetail: function (ym, lineKey) {
+        if (!ym) return Promise.reject(new Error('กรุณาเลือกเดือน'));
+        if (!LINES[lineKey]) return Promise.reject(new Error('ไม่พบไลน์นี้: ' + lineKey));
+        return energyAll().then(function (E) {
+          var md = monthData(E, ym), ds = {};
+          Object.keys(md.t).forEach(function (d) { ds[Number(d.slice(8, 10))] = true; });
+          var days = Object.keys(ds).map(Number).sort(function (a, b) { return a - b; });
+          var rows = MEDIUMS.map(function (m) {
+            var vb = {}, tot = 0;
+            days.forEach(function (day) {
+              var d = ym + '-' + (day < 10 ? '0' + day : day), ra = md.r[d], today = (md.t[d] || {})[m[0]] || 0;
+              var pct = (ra || md.a[d]) ? shares(md.a[d], m[0], ra)[lineKey] : 0, v = r2(today * pct);
+              vb[day] = v; tot = r2(tot + v);
+            });
+            return { mediumKey: m[0], mediumLabel: m[1], unit: m[2], valuesByDay: vb, monthTotal: tot };
+          });
+          return { yearMonth: ym, lineKey: lineKey, lineLabel: LINES[lineKey], days: days, rows: rows };
+        });
+      },
+      /* พลังงาน: อ่านจากชีตเสมือน *_Live (ข้อมูลจาก PSF Energy ที่หน้าจอเดิมใช้จริง) */
+      getEnergyHistoryDates: function (dateFrom, dateTo) {
+        return rpc('dpr_sheet_all', { p_sheet: 'Data_Energy_Live' }).then(function (rows) {
+          var out = {};
+          rows.forEach(function (r) {
+            var d = String(r.Date === undefined ? '' : r.Date); if (/^\d{4}-\d{2}-\d{2}/.test(d)) d = d.slice(0, 10);
+            if (dateFrom && d < dateFrom) return; if (dateTo && d > dateTo) return;
+            if (!out[d]) out[d] = { date: d, reporter: r.Reporter || '', count: 0 };
+            out[d].count++;
+          });
+          return Object.keys(out).map(function (d) { return out[d]; }).sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
+        });
+      },
+      getEnergyByDate: function (date) {
+        if (!date) return Promise.reject(new Error('กรุณาเลือกวันที่'));
+        var rid = 'ENERGY_' + date, L = ['PSF1', 'PSF2', 'PSF3', 'PSF4', 'PSF5', 'PSF9'], F = ['FL1', 'FL2', 'FL3', 'FL4', 'FL5', 'FL9'];
+        var v = function (r, k) { var x = r[k]; return x === undefined || x === null ? '' : x; };
+        return Promise.all(['Data_Energy_Live', 'Data_EnergyRatio_Live', 'Data_EnergyAlloc_Live'].map(function (s) { return rpc('dpr_sheet_all', { p_sheet: s }); })).then(function (res) {
+          var rows = [], reporter = '', ratios = {}, flTons = {}, alloc = null;
+          res[0].forEach(function (r) { if (r.RecordID === rid) { reporter = v(r, 'Reporter') || reporter;
+            rows.push({ mediumKey: v(r, 'MediumKey'), mediumLabel: v(r, 'MediumLabel'), unit: v(r, 'Unit'), avr: v(r, 'AVR'), yest: v(r, 'YEST'), today: v(r, 'TODAY'), acc: v(r, 'ACC'), unitPrice: v(r, 'UnitPrice'), utPct: v(r, 'UtPct'), utCostB: v(r, 'UtCostB') }); } });
+          for (var i = 0; i < res[1].length; i++) { var q = res[1][i]; if (q.RecordID === rid) { reporter = v(q, 'Reporter') || reporter;
+            L.forEach(function (k) { ratios[k] = v(q, 'Ratio_' + k); }); F.forEach(function (k, j) { flTons[k] = v(q, 'FLTons_' + ['1', '2', '3', '4', '5', '9'][j]); }); break; } }
+          if (rows.length === 0 && Object.keys(ratios).length === 0) return null;
+          res[2].forEach(function (a) { if (a.RecordID !== rid) return; alloc = alloc || {}; var o = { head: {}, tail: {} };
+            L.forEach(function (k) { o.head[k] = Number(v(a, 'Head_' + k)) || 0; o.tail[k] = Number(v(a, 'Tail_' + k)) || 0; }); alloc[v(a, 'MediumKey')] = o; });
+          return { date: date, reporter: reporter, rows: rows, ratios: ratios, flTons: flTons, alloc: alloc };
+        });
+      },
       getRecordFull: function (lineKey, recordId) {
         if (!LINES[lineKey]) return Promise.resolve({ error: 'ไม่พบไลน์การผลิตนี้: ' + lineKey });
         return rpc('dpr_rec', { p_id: String(recordId || '') }).then(function (S) {
