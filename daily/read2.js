@@ -23,7 +23,7 @@
   function dmyhm(v) { if (!v) return ''; var d = new Date(v); if (isNaN(d)) return ''; return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   var filled = function (v) { return v !== '' && v !== null && v !== undefined; };
 
-  function make(rpc) {
+  function make(rpc, bridge) {
     var sheet = function (s, f, t) { return rpc('dpr_sheet', { p_sheet: s, p_from: f || null, p_to: t || null }); };
     var ids = function (s) { return rpc('dpr_ids', { p_sheet: s }); };
 
@@ -83,8 +83,65 @@
         return { engTech: r2(e), operator: r2(o) };
       });
     };
-    return {
+    var this_ = {
 
+
+      /* หน้าตรวจข้อมูล: คำนวณจาก Supabase · ค่าตั้งเกณฑ์ + สุขภาพระบบ ขอจาก Apps Script (dprCheckMeta) พร้อมกัน */
+      getDataCheck: function (dateFrom, dateTo, skipHealth) {
+        if (!bridge) return null;
+        var t0 = Date.now(), re = /^\d{4}-\d{2}-\d{2}$/;
+        if (!re.test(String(dateFrom || '')) || !re.test(String(dateTo || ''))) return Promise.reject(new Error('กรุณาเลือกช่วงวันที่'));
+        if (dateFrom > dateTo) { var sw = dateFrom; dateFrom = dateTo; dateTo = sw; }
+        var add = function (ds, n) { var p = ds.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); };
+        var HAS_RM = { PSF2: 1, PSF4: 1, PSF5: 1 };
+        return bridge('dprCheckMeta', [!!skipHealth]).then(function (meta) {
+          var cfg = meta.settings;
+          var span = Math.round((new Date(dateTo + 'T00:00:00Z') - new Date(dateFrom + 'T00:00:00Z')) / 86400000) + 1;
+          if (span > cfg.MAX_RANGE_DAYS) throw new Error('ช่วงวันที่ยาวเกิน ' + cfg.MAX_RANGE_DAYS + ' วัน — เลือกช่วงให้สั้นลง (ตั้งได้ที่ชีต ' + meta.settingsSheet + ')');
+          return Promise.all([this_.getHistoryRows('', add(dateFrom, -14), dateTo, false), sheet('Data_Main', add(dateFrom, -15), add(dateTo, 1)), rpc('dpr_sheet', { p_sheet: 'Data_Main_Elec' }),
+            rpc('dpr_sheet_all', { p_sheet: 'Data_Energy_Live' }), rpc('dpr_sheet_all', { p_sheet: 'Data_FR_Extra' })]).then(function (res) {
+            var hist = res[0], el = {}, extra = {}, n = new Date(), today = ymd(n), yesterday = add(today, -1);
+            res[2].forEach(function (e) { el[e.RecordID] = e; });
+            res[1].forEach(function (r) { var e = el[r.RecordID], ev = e && e.ElectricitySummaryUnit !== undefined ? e.ElectricitySummaryUnit : r.ElectricitySummaryUnit;
+              extra[r.RecordID] = { elec: ev === undefined ? '' : ev, mix: r.RMMix_Tons === undefined ? '' : r.RMMix_Tons, tsMs: r.Timestamp ? new Date(r.Timestamp).getTime() || 0 : 0 }; });
+            var inRange = hist.filter(function (h) { return h.date >= dateFrom && h.date <= dateTo; });
+            var groups = {}; inRange.forEach(function (h) { var k = h.lineKey + '|' + h.date; (groups[k] = groups[k] || []).push(h); });
+            var sec = ['วัตถุดิบ', 'ไฟฟ้า', 'Bale', 'PCK', 'WIP', 'RM', 'Waste', 'OT'];
+            var dups = Object.keys(groups).filter(function (k) { return groups[k].length > 1; }).map(function (k) {
+              var g = groups[k];
+              var recs = g.map(function (h) { var x = extra[h.recordId] || {};
+                return { recordId: h.recordId, reporter: h.reporter, savedAt: h.savedAt, tsMs: x.tsMs || 0, polymer: h.polymer, prod: h.prod,
+                  elec: (x.elec === '' || x.elec == null) ? null : Number(x.elec), mix: (x.mix === '' || x.mix == null) ? null : Number(x.mix),
+                  sections: h.sections, filled: h.sections.map(function (v, i) { return v ? sec[i] : null; }).filter(Boolean) }; }).sort(function (a, b) { return a.tsMs - b.tsMs; });
+              return { lineKey: g[0].lineKey, label: g[0].label, date: g[0].date, records: recs };
+            }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+            var have = {}; inRange.forEach(function (h) { have[h.lineKey + '|' + h.date] = true; });
+            var lastDay = dateTo < yesterday ? dateTo : yesterday, missing = [];
+            Object.keys(LINES).forEach(function (key) { var days = []; for (var d = dateFrom; d <= lastDay; d = add(d, 1)) if (!have[key + '|' + d]) days.push(d); if (days.length) missing.push({ lineKey: key, label: LINES[key], dates: days }); });
+            var odd = [], byLine = {};
+            hist.forEach(function (h) { if (h.polymer === null) return; var L = byLine[h.lineKey] = byLine[h.lineKey] || {}, ts = (extra[h.recordId] || {}).tsMs || 0;
+              if (!L[h.date] || ts >= L[h.date].ts) L[h.date] = { v: h.polymer, ts: ts, label: h.label, recordId: h.recordId }; });
+            Object.keys(byLine).forEach(function (key) { var L = byLine[key], dates = Object.keys(L).sort();
+              dates.forEach(function (d, idx) { if (d < dateFrom || d > dateTo) return;
+                var prev = dates.slice(0, idx).filter(function (p) { return p >= add(d, -14); }).slice(-7).map(function (p) { return L[p].v; }).filter(function (v) { return v > 0; });
+                if (prev.length < 3) return; var avg = prev.reduce(function (a, v) { return a + v; }, 0) / prev.length, pct = (L[d].v - avg) / avg * 100;
+                if (Math.abs(pct) > cfg.POLYMER_DEV_PCT) odd.push({ type: 'polymer', lineKey: key, label: L[d].label, date: d, value: r2(L[d].v), ref: r2(avg), pct: r2(pct),
+                  msg: 'Polymer ' + r2(L[d].v) + ' ตัน ต่างจากค่าเฉลี่ย ' + prev.length + ' วันก่อนหน้า (' + r2(avg) + ' ตัน)' }); }); });
+            inRange.forEach(function (h) { var x = extra[h.recordId] || {}; if (!LINES[h.lineKey] || !HAS_RM[h.lineKey]) return;
+              if (h.polymer === null || x.mix === '' || x.mix == null || isNaN(Number(x.mix))) return; var diff = Number(x.mix) - h.polymer;
+              if (Math.abs(diff) > cfg.RMMIX_DIFF_TON) odd.push({ type: 'rmmix', lineKey: h.lineKey, label: h.label, date: h.date, value: r2(Number(x.mix)), ref: h.polymer, pct: null,
+                msg: 'RM Mix ' + r2(Number(x.mix)) + ' ตัน ต่างจาก Polymer ' + h.polymer + ' ตัน (' + (diff > 0 ? '+' : '') + r2(diff) + ' ตัน)' }); });
+            /* หมายเหตุ: ของเดิมส่วนเทียบพลังงาน (TODAY เทียบ AVR) ไม่เคยพบรายการจริง — คงผลให้ตรงของเดิมไว้ก่อน */
+            odd.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+            var frDups = [], cnt = {};
+            res[4].forEach(function (r) { var dd = r.Date ? new Date(r.Date) : null; if (!dd || isNaN(dd)) return; var d = ymd(dd); if (d < dateFrom || d > dateTo) return;
+              var k = r.RecordID === undefined ? '' : r.RecordID; cnt[k] = cnt[k] || { n: 0, label: r.Line === undefined ? '' : r.Line, date: d }; cnt[k].n++; });
+            Object.keys(cnt).forEach(function (k) { if (cnt[k].n > 1) frDups.push({ recordId: k, label: cnt[k].label, date: cnt[k].date, n: cnt[k].n }); });
+            return { from: dateFrom, to: dateTo, lastMissingDay: lastDay, settings: cfg, settingsSheet: meta.settingsSheet, dups: dups, missing: missing, odd: odd, frDups: frDups,
+              health: skipHealth ? null : meta.health, checkedAt: pad(n.getDate()) + '/' + pad(n.getMonth() + 1) + '/' + n.getFullYear() + ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()), serverMs: Date.now() - t0 };
+          });
+        });
+      },
       getPckLineSummary: function (date) {
         return rpc('pck_get', { p_date: date }).then(function (data) {
           var s = { A: { bale: 0, weight: 0 }, B: { bale: 0, weight: 0 }, C: { bale: 0, weight: 0 }, D: { bale: 0, weight: 0 }, E: { bale: 0, weight: 0 } }, g = { bale: 0, weight: 0 };
@@ -353,6 +410,7 @@
         });
       }
     };
+    return this_;
   }
   G.DPR_READ2 = make;
 })(typeof window !== 'undefined' ? window : this);
