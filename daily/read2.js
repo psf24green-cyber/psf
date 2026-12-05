@@ -41,7 +41,67 @@
       Object.keys(t).forEach(function (d) { if (al['ENERGY_' + d]) a[d] = al['ENERGY_' + d]; });
       return { r: r, t: t, a: a };
     };
+
+    var ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    var reportData = function (params) {
+      var dF = params.dateFrom || null, dT = params.dateTo || null;
+      var inR = function (d) { if (!d) return false; var s = ymd(d); if (dF && s < dF) return false; if (dT && s > dT) return false; return true; };
+      var keys = (params.lineKeys && params.lineKeys.length) ? params.lineKeys : Object.keys(LINES);
+      return Promise.all([sheet('Data_Main', dF, dT), rpc('dpr_sheet_all', { p_sheet: 'Data_Spinning' }), rpc('dpr_sheet_all', { p_sheet: 'Data_Waste' })]).then(function (res) {
+        var main = res[0], spin = res[1], waste = res[2], result = { lines: [], byDate: {}, raw: [] };
+        var WT = ['SolidWaste', 'FreeFall', 'SpunYarn', 'SpunTow', 'UndrawWaste', 'DrawWaste'];
+        keys.forEach(function (key) {
+          if (!LINES[key]) return;
+          var rc = 0, pt = 0, byRec = {};
+          main.forEach(function (r) {
+            if (r.Line !== LINES[key]) return;
+            var d = r.Date ? new Date(r.Date) : null;
+            if (d && !isNaN(d) && inR(d)) { rc++; pt += Number(r.PolymerConsumptionTons === undefined ? '' : r.PolymerConsumptionTons) || 0; byRec[r.RecordID] = d;
+              var k = ymd(d); result.byDate[k] = result.byDate[k] || {}; result.byDate[k][key] = result.byDate[k][key] || { productionTons: 0, wasteKg: 0 }; }
+          });
+          var prod = 0;
+          spin.forEach(function (r) { var d = byRec[r.RecordID]; if (!d) return; var t = Number(r.Tons === undefined ? '' : r.Tons) || 0; prod += t;
+            var k = ymd(d); result.byDate[k] = result.byDate[k] || {}; result.byDate[k][key] = result.byDate[k][key] || { productionTons: 0, wasteKg: 0 }; result.byDate[k][key].productionTons += t; });
+          var wt = 0;
+          waste.forEach(function (r) { var d = byRec[r.RecordID]; if (!d) return; var kg = 0; WT.forEach(function (h) { kg += Number(r[h] === undefined ? '' : r[h]) || 0; }); wt += kg;
+            var k = ymd(d); result.byDate[k] = result.byDate[k] || {}; result.byDate[k][key] = result.byDate[k][key] || { productionTons: 0, wasteKg: 0 }; result.byDate[k][key].wasteKg += kg; });
+          result.lines.push({ key: key, label: LINES[key], records: rc, polymerTons: r2(pt), productionTons: r2(prod), wasteKg: r2(wt) });
+        });
+        return result;
+      });
+    };
+    var otTotal = function (lineKey, dateStr) {
+      if (!LINES[lineKey] || !dateStr) return Promise.resolve({ engTech: 0, operator: 0 });
+      var m = /^\d{4}-\d{2}/.test(String(dateStr)) ? String(dateStr).slice(0, 7) : null;
+      return sheet('Data_Main', m ? m + '-01' : null, m ? m + '-31' : null).then(function (rows) {
+        var tg = new Date(dateStr), ty = tg.getFullYear(), tm = tg.getMonth(), e = 0, o = 0, n = function (r, k) { return Number(r[k] === undefined ? '' : r[k]) || 0; };
+        rows.forEach(function (r) {
+          if (r.Line !== LINES[lineKey]) return; var d = new Date(r.Date); if (isNaN(d.getTime())) return;
+          if (d.getFullYear() !== ty || d.getMonth() !== tm) return;
+          e += n(r, 'ShiftA_EngTech') + n(r, 'ShiftB_EngTech') + n(r, 'DayTime_EngTech'); o += n(r, 'ShiftA_Operator') + n(r, 'ShiftB_Operator') + n(r, 'DayTime_Operator');
+        });
+        return { engTech: r2(e), operator: r2(o) };
+      });
+    };
     return {
+      getMonthCompleteness: function (m) {
+        return rpc('dpr_home', { p_month: m || null }).then(function (h) { var c = h.completeness;
+          return { month: c.month, days: c.days, lines: c.lines.map(function (l) { return { key: l.key, label: l.label, hasFrReport: l.hasFrReport, df: l.df, fr: l.fr }; }) }; });
+      },
+      getReportData: function (params) { return reportData(params || {}); },
+      getOtMonthlyTotal: function (lineKey, dateStr) { return otTotal(lineKey, dateStr); },
+      getMonthlySummaryReport: function (monthStr, lineKeys) {
+        if (!monthStr) return Promise.reject(new Error('กรุณาเลือกเดือน'));
+        var p = monthStr.split('-'), y = parseInt(p[0], 10), mo = parseInt(p[1], 10);
+        if (!y || !mo) return Promise.reject(new Error('รูปแบบเดือนไม่ถูกต้อง'));
+        var dFrom = y + '-' + pad(mo) + '-01', last = new Date(y, mo, 0), dTo = y + '-' + pad(mo) + '-' + pad(last.getDate());
+        var keys = (lineKeys && lineKeys.length) ? lineKeys : Object.keys(LINES);
+        return Promise.all([reportData({ dateFrom: dFrom, dateTo: dTo, lineKeys: lineKeys })].concat(keys.map(function (k) { return LINES[k] ? otTotal(k, dTo) : null; }))).then(function (res) {
+          var result = res[0];
+          keys.forEach(function (k, i) { var ot = res[i + 1]; if (!ot) return; var line = result.lines.filter(function (l) { return l.key === k; })[0]; if (line) { line.otEngTech = ot.engTech; line.otOperator = ot.operator; } });
+          result.dateFrom = dFrom; result.dateTo = dTo; return result;
+        });
+      },
       getEnergyReport: function (dateFrom, dateTo) {
         return energyAll().then(function (E) {
           var empty = { rows: [], summaryByMedium: {}, summaryByLine: {}, grandTotalCost: 0, dayCount: 0 };
