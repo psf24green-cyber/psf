@@ -199,6 +199,15 @@ function accButton() {
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
     document.open(); document.write(html); document.close();
     setTimeout(accButton, 800);
+    /* กันพลาด: ถ้ายังไม่ได้บัตรผ่าน ลองขออีกครั้งหลังหน้าโหลด แล้ววาดปุ่ม "เข้าระบบ PSF" ใหม่ */
+    setTimeout(async () => {
+      let cur = null; try { cur = JSON.parse(localStorage.getItem('psf_sso_v1') || 'null'); } catch (e) {}
+      if (cur && cur.exp > Date.now()) return;
+      try { const r = await post('wsSsoFromToken', []);
+        if (r && r.token) { localStorage.setItem('psf_sso_v1', JSON.stringify(r)); try { ssoDraw(); } catch (e) {} try { localStorage.setItem('psf_dn', r.name); } catch (e) {} }
+        else console.warn('PSF SSO: บัญชีนี้ไม่ได้สิทธิ์บัตรผ่าน'); }
+      catch (e) { console.warn('PSF SSO:', e.message); }
+    }, 2500);
   } catch (e) {
     document.getElementById('ld').innerHTML = '<div style="max-width:520px;text-align:center">เปิด Work Space ไม่สำเร็จ: ' + esc(e.message || e) +
       '</div><a href="' + OLD + '">เปิดแบบเดิม (Apps Script)</a> · <a href="#" onclick="sbc.auth.signOut().then(()=>location.reload());return false">ออกจากระบบ</a>';
