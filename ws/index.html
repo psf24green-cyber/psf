@@ -118,7 +118,7 @@ async function accOpen() {
     <button id="aS" ${BT}>บันทึก</button>${me.role === 'admin' ? `<button id="aU" ${BT2}>จัดการผู้ใช้</button>` : ''}<button id="aX" ${BT2}>ออกจากระบบ</button><button id="aC" ${BT2}>ปิด</button>`);
   const $ = id => m.querySelector('#' + id), msg = (t, ok) => { $('aE').style.color = ok ? '#2d6a4f' : '#c33'; $('aE').textContent = t; };
   $('aC').onclick = () => m.remove();
-  $('aX').onclick = async () => { await sbc.auth.signOut(); location.reload(); };
+  $('aX').onclick = async () => { await sbc.auth.signOut(); try { localStorage.removeItem('psf_sso_v1'); } catch (e) {} location.reload(); };
   if ($('aU')) $('aU').onclick = admOpen;
   $('aS').onclick = async () => {
     try {
@@ -147,12 +147,20 @@ async function admOpen() {
     <input id="nN" placeholder="ชื่อ" style="padding:6px"> ${sel('ผลิต')} <input id="nP" placeholder="PIN 6 หลัก" inputmode="numeric" maxlength="6" style="padding:6px;width:110px"> <button id="nA" ${BT}>เพิ่ม</button>
     <h4 style="margin:16px 0 6px">พนักงาน (รหัสพนักงาน + รหัสกลาง)</h4><div id="eS" style="font-size:13px;color:#667">กำลังโหลด…</div>
     <input id="cP" type="password" placeholder="รหัสกลางใหม่ (อย่างน้อย 6 ตัว)" style="padding:6px;width:220px"> <button id="cB" ${BT}>ตั้งรหัสกลาง</button>${window.__wsPost ? ` <button id="sB" ${BT2}>ซิงก์รายชื่อจาก HRMS ตอนนี้</button>` : ''}
+    <h4 style="margin:16px 0 6px">พนักงานที่เป็น "ผู้บันทึก" (เข้าระบบ PSF อัตโนมัติ)</h4>
+    <input id="rQ" placeholder="ค้นหา รหัส / ชื่อ / แผนก" style="padding:6px;width:220px"> <button id="rS" ${BT2}>ค้นหา</button>
+    <div id="rL" style="max-height:240px;overflow:auto;font-size:14px;margin-top:6px"></div>
     <div id="uE" style="min-height:18px;font-size:13px;color:#c33;margin-top:6px"></div><button id="uB" ${BT2}>กลับ</button>`);
   const msg = (t, ok) => { const e = m.querySelector('#uE'); e.style.color = ok ? '#2d6a4f' : '#c33'; e.textContent = t; };
   m.querySelector('#uB').onclick = accOpen;
   const est = async () => { try { const x = await accRpc('adm_emp_status'); m.querySelector('#eS').textContent = (x.has_pw ? 'ตั้งรหัสกลางแล้ว' : '⚠ ยังไม่ได้ตั้งรหัสกลาง') +
     ' · รายชื่อ ' + x.total + ' คน · ทำงานอยู่ ' + x.active + ' · มีบัญชี ' + x.accounts + (x.last_sync ? ' · ซิงก์ล่าสุด ' + new Date(x.last_sync).toLocaleString('th-TH') : ' · ยังไม่เคยซิงก์'); } catch (e) { m.querySelector('#eS').textContent = e.message; } };
   est();
+  const rl = async () => { try { const L = await accRpc('adm_emp_list', { p_q: m.querySelector('#rQ').value.trim() });
+    m.querySelector('#rL').innerHTML = L.length ? L.map(e => `<label style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #eee"><input type="checkbox" data-e="${esc(e.emp_id)}" ${e.recorder ? 'checked' : ''}> ${esc(e.emp_id)} · ${esc(e.name)} <span style="color:#889">${esc(e.dept || '')}</span></label>`).join('') : '<div style="color:#889">ไม่พบ</div>';
+    m.querySelectorAll('#rL input[data-e]').forEach(c => c.onchange = async () => { try { await accRpc('adm_emp_set_recorder', { p_emp: c.dataset.e, p_on: c.checked }); msg((c.checked ? 'ตั้ง ' : 'ยกเลิก ') + c.dataset.e + ' เป็นผู้บันทึกแล้ว (มีผลเมื่อเจ้าตัวเข้าระบบใหม่)', true); } catch (e) { c.checked = !c.checked; msg(e.message); } });
+  } catch (e) { m.querySelector('#rL').textContent = e.message; } };
+  m.querySelector('#rS').onclick = rl; m.querySelector('#rQ').onkeydown = e => { if (e.key === 'Enter') rl(); }; rl();
   m.querySelector('#cB').onclick = async () => { try { await accRpc('adm_set_central_pw', { p_pw: m.querySelector('#cP').value }); m.querySelector('#cP').value = ''; msg('ตั้งรหัสกลางแล้ว — มีผลกับพนักงานทุกคนทันที' + (window.__wsPost ? ' (กดซิงก์เพื่อสร้างบัญชีให้คนที่ยังไม่มี)' : ''), true); est(); } catch (e) { msg(e.message); } };
   if (m.querySelector('#sB')) m.querySelector('#sB').onclick = async () => { msg('กำลังซิงก์…', true); try { const r = await window.__wsPost('syncEmployees', []); msg('ซิงก์แล้ว ' + r.rows + ' คน · สร้างบัญชีใหม่ ' + r.new + ' · ปิด ' + r.off + (r.need_pw ? ' · ⚠ ตั้งรหัสกลางก่อน แล้วซิงก์อีกครั้ง' : ''), true); est(); } catch (e) { msg(e.message); } };
   m.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
@@ -179,7 +187,13 @@ function accButton() {
     /* ชื่อที่แสดงของ Work Space เดิมเก็บใน localStorage 'psf_dn' (แยกตามเครื่อง/เว็บ) → ตั้งจากชื่อบัญชีเข้าสู่ระบบ */
     try { const me = (await sbc.rpc('acc_me')).data; if (me && me.name) localStorage.setItem('psf_dn', me.name); } catch (e) {}
     document.getElementById('ldm').textContent = 'โหลดหน้าจอจาก Apps Script…';
+    /* เข้าระบบ PSF อัตโนมัติ (บัตรผ่านแอปเดิม) ตามสิทธิ์บัญชีระบบใหม่ — คนที่ไม่ได้สิทธิ์ยังกดเข้าระบบเองแบบเดิมได้ */
+    const ssoP = post('wsSsoFromToken', []).then(r => {
+      try { const cur = JSON.parse(localStorage.getItem('psf_sso_v1') || 'null');
+        if (r && r.token && !(cur && cur.exp > Date.now() && cur.level === 'admin' && r.level !== 'admin')) localStorage.setItem('psf_sso_v1', JSON.stringify(r)); } catch (e) {}
+    }).catch(() => {});
     const res = await post('__shell', []);
+    await ssoP;
     let html = res.html;
     const inject = '<script>' + SHIM + '<\/script>';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
