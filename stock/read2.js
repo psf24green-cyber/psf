@@ -1,0 +1,61 @@
+/* คลังสินค้า: คำสั่งอ่านข้อมูลจาก Supabase (สำเนาชีต ส่งทุก 5 นาที) แทน Apps Script — เร็วกว่า
+   วิธีทำ: รันโค้ดฝั่งเซิร์ฟเวอร์เดิม "ตัวจริง" (เก็บใน Supabase: app_code 'stock_read_v1') บนเบราว์เซอร์
+   โดยจำลอง SpreadsheetApp ให้อ่านจากสำเนา (ค่าตามที่แสดงในชีต = getDisplayValues) → ผลลัพธ์ตรงของเดิม
+   ถ้าสำเนาไม่พร้อม/ผิดพลาด → ถอยไปเรียก Apps Script ตามเดิม (index.html จัดการ)                         */
+(function (G) {
+  const SB = 'https://vjobjzbyagodjvazwlgt.supabase.co', KEY = 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82';
+  async function rpc(name, body) {
+    const tok = G.__dprToken ? await G.__dprToken() : KEY;
+    const r = await fetch(SB + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json(); if (!r.ok) throw new Error(j && j.message || ('Supabase ' + r.status)); return j;
+  }
+  const NEED = ['รายการสินค้า', 'รับเข้า', 'จ่ายออก', 'ปรับปรุงสินค้า', 'ประวัติแก้ไขสินค้า'];
+  let cache = null, cacheAt = 0, codeP = null, names = null;
+  async function load() {
+    if (cache && Date.now() - cacheAt < 60000) return cache;
+    const [rows, st] = await Promise.all([rpc('stk_sheets', { p_names: NEED }), rpc('stk_status')]);
+    for (const n of NEED) if (!rows[n] || !rows[n].length || !Array.isArray(rows[n][0].a)) throw new Error('สำเนา ' + n + ' ยังไม่พร้อม');
+    names = st.map(s => s.sheet); cache = rows; cacheAt = Date.now(); return cache;
+  }
+  function fakeSS(data) {
+    function sheet(n) {
+      const rows = data[n]; if (!rows) return null;
+      const disp = () => rows.map(r => r.a.slice());
+      return {
+        getName: () => n,
+        getDataRange: () => ({ getDisplayValues: disp, getValues: disp }),
+        getLastRow: () => rows.length, getLastColumn: () => (rows[0] ? rows[0].a.length : 0),
+        getRange: (r1, c1, nr, nc) => ({
+          getValues: () => rows.slice(r1 - 1, r1 - 1 + nr).map(r => (c1 === 2 && nc === 1 && r.q !== undefined) ? [r.q] : r.a.slice(c1 - 1, c1 - 1 + nc)),
+          getDisplayValues: () => rows.slice(r1 - 1, r1 - 1 + nr).map(r => r.a.slice(c1 - 1, c1 - 1 + nc))
+        })
+      };
+    }
+    return { getSheetByName: sheet, getSheets: () => (names || Object.keys(data)).map(n => ({ getName: () => n })),
+      insertSheet: () => { throw new Error('อ่านอย่างเดียว'); } };
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  const Utilities = { formatDate: (d, tz, f) => f.replace(/yyyy|MM|dd|HH|mm|ss|M|d/g, t => ({ yyyy: d.getFullYear(), MM: pad(d.getMonth() + 1), dd: pad(d.getDate()), HH: pad(d.getHours()), mm: pad(d.getMinutes()), ss: pad(d.getSeconds()), M: d.getMonth() + 1, d: d.getDate() }[t])) };
+  async function engine() {
+    if (!codeP) codeP = rpc('app_code_get', { p_k: 'stock_read_v1' }).then(src => {
+      if (!src) throw new Error('ไม่มีโค้ดอ่าน');
+      const box = { ss: null };
+      const SpreadsheetApp = { openById: () => box.ss };
+      const PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
+      const CacheService = { getScriptCache: () => ({ get: () => null, put: () => {} }) };
+      const fns = new Function('SpreadsheetApp', 'Utilities', 'PropertiesService', 'CacheService',
+        src + '\nreturn { getRecentActivity, getWithdrawHistory, getAdjustHistory, getItemHistory, getUsageReport };')(SpreadsheetApp, Utilities, PropertiesService, CacheService);
+      return { box, fns };
+    }).catch(e => { codeP = null; throw e; });
+    return codeP;
+  }
+  const API = {};
+  ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport'].forEach(fn => {
+    API[fn] = async function () {
+      const [eng, data] = await Promise.all([engine(), load()]);
+      eng.box.ss = fakeSS(data);
+      return JSON.parse(JSON.stringify(eng.fns[fn].apply(null, arguments)));
+    };
+  });
+  G.__STK_R2 = API;
+})(window);

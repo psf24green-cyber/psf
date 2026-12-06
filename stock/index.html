@@ -8,6 +8,7 @@
 </head>
 <body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="read2.js"></script>
 <div id="ld"><div>กำลังเปิดระบบคลัง…</div><div id="ldm" style="font-size:13px;color:#889"></div></div>
 <script>
 /* ระบบคลังสินค้า PSF บน GitHub (สะพาน doPost ใน Apps Script คลัง) — โหลดหน้าจอชุดเดียวกับของเดิมจาก Apps Script แล้วเรียกฟังก์ชันเดิมผ่าน "สะพาน" (doPost)
@@ -29,7 +30,9 @@ const SHIM = '(' + function (OLD) {
       if (name === 'withUserObject') return function (o) { return runner(ok, fail, o); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        window.__wsPost(String(name), args).then(function (res) { if (ok) ok(res, uo); },
+        var R2 = window.__STK_R2 && window.__STK_R2[name] && localStorage.getItem('stk_r2') === '1' ? window.__STK_R2[name] : null;
+        var p = R2 ? R2.apply(null, args).catch(function (e) { console.warn('STK R2 ' + name + ':', e.message); return window.__wsPost(String(name), args); }) : window.__wsPost(String(name), args);
+        p.then(function (res) { if (ok) ok(res, uo); },
           function (err) { if (fail) fail(err, uo); else console.error(name, err); });
       };
     } });
