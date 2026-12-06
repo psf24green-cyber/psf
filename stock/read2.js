@@ -62,8 +62,9 @@
     };
   });
   /* เปิดใช้จริงเฉพาะคำสั่งที่ตรวจแล้วว่าผลตรงของเดิม · ตัวใหม่ทดสอบได้ด้วย localStorage stk_r2_test = 1 */
-  const VERIFIED = ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport'];
+  const VERIFIED = ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport', 'getHomeBundle', 'getInventory'];
   let test = false; try { test = localStorage.getItem('stk_r2_test') === '1'; } catch (e) {}
   G.__STK_R2_ALL = API;
+  G.__STK_R2_PRELOAD = () => load().then(engine).catch(e => console.warn('STK R2 preload:', e.message));   // เริ่มโหลดสำเนาตั้งแต่ตอนเปิดหน้า
   G.__STK_R2 = test ? API : VERIFIED.reduce((o, k) => (o[k] = API[k], o), {});
 })(window);

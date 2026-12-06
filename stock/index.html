@@ -8,7 +8,7 @@
 </head>
 <body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="read2.js"></script>
+<script src="read2.js?v=3"></script>
 <div id="ld"><div>กำลังเปิดระบบคลัง…</div><div id="ldm" style="font-size:13px;color:#889"></div></div>
 <script>
 /* ระบบคลังสินค้า PSF บน GitHub (สะพาน doPost ใน Apps Script คลัง) — โหลดหน้าจอชุดเดียวกับของเดิมจาก Apps Script แล้วเรียกฟังก์ชันเดิมผ่าน "สะพาน" (doPost)
@@ -198,6 +198,7 @@ function accButton() {
         if (r && r.success && r.token) localStorage.setItem('psf_auth_v1', JSON.stringify({ role: r.role, token: r.token, exp: r.exp, via: 'ws' }));
       } catch (e) {}
     }).catch(() => {});
+    try { if (window.__STK_R2_PRELOAD && localStorage.getItem('stk_r2_off') !== '1') window.__STK_R2_PRELOAD(); } catch (e) {}
     const res = await post('__shell', []);
     await ssoP;
     let html = res.html;
