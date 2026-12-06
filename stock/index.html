@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบบริหารคลัง-วัตถุดิบ-การผลิต PSF</title>
+<style>body{margin:0;font-family:"Sarabun","Noto Sans Thai",sans-serif;background:#f6f3ea;color:#334}#ld{display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:8px}</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="ld"><div>กำลังเปิดระบบคลัง…</div><div id="ldm" style="font-size:13px;color:#889"></div></div>
+<script>
+/* ระบบคลังสินค้า PSF บน GitHub (สะพาน doPost ใน Apps Script คลัง) — โหลดหน้าจอชุดเดียวกับของเดิมจาก Apps Script แล้วเรียกฟังก์ชันเดิมผ่าน "สะพาน" (doPost)
+   สิทธิ์: ชื่อผู้ใช้ (Supabase) → อีเมล Google จากชีต "ผูกบัญชี" → สิทธิ์ตามชีต Roles เดิม */
+const EXEC = 'https://script.google.com/macros/s/AKfycbw9LmCjvSrJith9lq9VcCETBjaJ455khiVKYx7DyEWrpaWntKbtqFQeUinbJzaXJbkQ6g/exec';
+const OLD = 'https://script.google.com/macros/s/AKfycbw9LmCjvSrJith9lq9VcCETBjaJ455khiVKYx7DyEWrpaWntKbtqFQeUinbJzaXJbkQ6g/exec';
+const SB = { url: 'https://vjobjzbyagodjvazwlgt.supabase.co', key: 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82' };
+async function post(fn, args) {
+  const token = await window.__dprToken();
+  const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: args || [], token }) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result;
+}
+window.__wsPost = post;
+const SHIM = '(' + function (OLD) {
+  function runner(ok, fail, uo) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, fail, uo); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f, uo); };
+      if (name === 'withUserObject') return function (o) { return runner(ok, fail, o); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        window.__wsPost(String(name), args).then(function (res) { if (ok) ok(res, uo); },
+          function (err) { if (fail) fail(err, uo); else console.error(name, err); });
+      };
+    } });
+  }
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
+  window.google = window.google || {};
+  window.google.script = {
+    get run() { return runner(null, null, undefined); },
+    url: { getLocation: function (cb) { cb({ parameter: q, parameters: Object.keys(q).reduce(function (o, k) { o[k] = [q[k]]; return o; }, {}), hash: location.hash.slice(1) }); } },
+    host: { close: function () {}, setHeight: function () {}, setWidth: function () {}, editor: { focus: function () {} } },
+    history: { push: function () {}, replace: function () {}, setChangeHandler: function () {} }
+  };
+}.toString() + ')(' + JSON.stringify(OLD) + ');';
+
+/* ต้องเข้าสู่ระบบก่อน (บัญชีเดียวกับใบสั่งงาน — ชื่อ + PIN 6 หลัก) ข้อมูลใน Supabase เปิดให้เฉพาะผู้ที่เข้าสู่ระบบแล้ว */
+const sbc = supabase.createClient(SB.url, SB.key);
+window.__dprToken = async () => { const { data } = await sbc.auth.getSession(); if (!data.session) { location.reload(); throw new Error('หมดเวลาเข้าสู่ระบบ'); } return data.session.access_token; };
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function login() {
+  const { data } = await sbc.auth.getSession();
+  if (data.session) return;
+  const { data: list } = await sbc.rpc('login_list');
+  await new Promise(done => {
+    const TAB = 'style="flex:1;padding:8px;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer;font-size:14px"';
+    document.getElementById('ld').innerHTML = `<div style="background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 12px #0002;width:320px">
+      <h3 style="margin:0 0 10px">คลังสินค้า PSF · เข้าสู่ระบบ</h3>
+      <div style="display:flex;margin-bottom:12px;border-bottom:1px solid #eee"><button id="tE" ${TAB}>พนักงาน</button><button id="tA" ${TAB}>ผู้ดูแล (PIN)</button></div>
+      <div id="pE"><div>รหัสพนักงาน</div><input id="le1" autocomplete="username" style="width:100%;padding:8px;margin:4px 0 2px;box-sizing:border-box">
+        <div id="lnm" style="min-height:18px;font-size:13px;color:#2d6a4f;margin-bottom:8px"></div>
+        <div>รหัสกลาง</div><input id="le2" type="password" autocomplete="current-password" style="width:100%;padding:8px;margin:4px 0 10px;box-sizing:border-box"></div>
+      <div id="pA" style="display:none"><div>ชื่อ</div><select id="ln" style="width:100%;padding:8px;margin:4px 0 10px"><option value="">— เลือกชื่อ —</option>${(list || []).map(u => `<option value="${esc(u.email)}">${esc(u.name)}</option>`).join('')}</select>
+        <div>PIN 6 หลัก</div><input id="lp" type="password" inputmode="numeric" maxlength="6" style="width:100%;padding:8px;margin:4px 0 10px;box-sizing:border-box"></div>
+      <div id="le" style="color:#c33;min-height:18px;font-size:13px"></div>
+      <button id="lb" style="width:100%;padding:10px;background:#2d6a4f;color:#fff;border:0;border-radius:8px">เข้าสู่ระบบ</button></div>`;
+    const $ = id => document.getElementById(id);
+    let mode = localStorage.getItem('psf_login_mode') || 'E', empMail = '';
+    const show = m => { mode = m; $('pE').style.display = m === 'E' ? '' : 'none'; $('pA').style.display = m === 'A' ? '' : 'none';
+      $('tE').style.borderBottomColor = m === 'E' ? '#2d6a4f' : 'transparent'; $('tA').style.borderBottomColor = m === 'A' ? '#2d6a4f' : 'transparent'; $('le').textContent = ''; };
+    $('tE').onclick = () => show('E'); $('tA').onclick = () => show('A'); show(mode);
+    let lt = 0;
+    $('le1').oninput = () => { clearTimeout(lt); empMail = ''; $('lnm').textContent = ''; const v = $('le1').value.trim(); if (!v) return;
+      lt = setTimeout(async () => { const { data: r } = await sbc.rpc('emp_lookup', { p_emp: v });
+        if ($('le1').value.trim() !== v) return;
+        if (r) { empMail = r.email; $('lnm').style.color = '#2d6a4f'; $('lnm').textContent = '→ ' + r.name + (r.dept ? ' (' + r.dept + ')' : '') + ' ✓'; }
+        else { $('lnm').style.color = '#c33'; $('lnm').textContent = 'ไม่พบรหัสนี้ หรือไม่ได้อยู่ในสถานะทำงานอยู่'; } }, 350); };
+    const go = async () => {
+      const le = $('le'); let email, password;
+      if (mode === 'E') {
+        if (!empMail) return le.textContent = 'กรอกรหัสพนักงานให้ถูกต้องก่อน';
+        email = empMail; password = $('le2').value; if (!password) return le.textContent = 'กรอกรหัสกลาง';
+      } else {
+        email = $('ln').value; password = $('lp').value.trim();
+        if (!email) return le.textContent = 'เลือกชื่อก่อน';
+        if (!/^\d{6}$/.test(password)) return le.textContent = 'PIN ต้องเป็นตัวเลข 6 หลัก';
+      }
+      const { error } = await sbc.auth.signInWithPassword({ email, password });
+      if (error) return le.textContent = /rate|many/i.test(error.message) ? 'ลองผิดหลายครั้ง รอสักครู่' : (mode === 'E' ? 'รหัสกลางไม่ถูกต้อง' : 'ชื่อหรือ PIN ไม่ถูกต้อง');
+      try { localStorage.setItem('psf_login_mode', mode); } catch (e) {}
+      document.getElementById('ld').innerHTML = '<div>กำลังเปิดระบบคลัง…</div><div id="ldm" style="font-size:13px;color:#889"></div>';
+      done();
+    };
+    $('lb').onclick = go; $('le2').onkeydown = $('lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+  });
+}
+
+/* ===== บัญชีของฉัน + จัดการผู้ใช้ (ผู้ดูแล) — บัญชีชุดเดียวกับใบสั่งงาน ===== */
+async function accRpc(n, b) { const { data, error } = await sbc.rpc(n, b || {}); if (error) throw new Error(error.message); return data; }
+function accBox(html) {
+  let m = document.getElementById('accM'); if (m) m.remove();
+  m = document.createElement('div'); m.id = 'accM';
+  m.style.cssText = 'position:fixed;inset:0;background:#0006;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:Sarabun,sans-serif';
+  m.innerHTML = '<div style="background:#fff;padding:20px;border-radius:12px;width:min(560px,94vw);max-height:88vh;overflow:auto;color:#334">' + html + '</div>';
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  document.body.appendChild(m); return m;
+}
+const IN = 'style="width:100%;padding:7px;margin:3px 0 8px;box-sizing:border-box"', BT = 'style="padding:8px 14px;margin:4px 4px 0 0;border:0;border-radius:8px;background:#2d6a4f;color:#fff;cursor:pointer"', BT2 = 'style="padding:8px 14px;margin:4px 4px 0 0;border:1px solid #bbb;border-radius:8px;background:#fff;cursor:pointer"';
+async function accOpen() {
+  const me = await accRpc('acc_me');
+  const m = accBox(`<h3 style="margin:0 0 10px">บัญชีของฉัน</h3>
+    <div style="color:#889;font-size:13px;margin-bottom:8px">ฝ่าย ${esc(me.role)} · บัญชีเดียวกับใบสั่งงาน</div>
+    <div>ชื่อที่แสดง</div><input id="aN" ${IN} value="${esc(me.name)}">
+    ${me.role === 'พนักงาน' ? '<div style="font-size:13px;color:#889;margin-bottom:8px">เข้าด้วยรหัสพนักงาน + รหัสกลาง (เปลี่ยนรหัสได้ที่ผู้ดูแล)</div><div style="display:none">' : '<div>'}<div>PIN เดิม</div><input id="aO" type="password" inputmode="numeric" maxlength="6" ${IN}>
+    <div>PIN ใหม่ (ตัวเลข 6 หลัก)</div><input id="a1" type="password" inputmode="numeric" maxlength="6" ${IN}>
+    <div>ยืนยัน PIN ใหม่</div><input id="a2" type="password" inputmode="numeric" maxlength="6" ${IN}></div>
+    <div id="aE" style="min-height:18px;font-size:13px;color:#c33"></div>
+    <button id="aS" ${BT}>บันทึก</button>${me.role === 'admin' ? `<button id="aU" ${BT2}>จัดการผู้ใช้</button>` : ''}<button id="aX" ${BT2}>ออกจากระบบ</button><button id="aC" ${BT2}>ปิด</button>`);
+  const $ = id => m.querySelector('#' + id), msg = (t, ok) => { $('aE').style.color = ok ? '#2d6a4f' : '#c33'; $('aE').textContent = t; };
+  $('aC').onclick = () => m.remove();
+  $('aX').onclick = async () => { await sbc.auth.signOut(); try { localStorage.removeItem('psf_auth_v1'); } catch (e) {} location.reload(); };
+  if ($('aU')) $('aU').onclick = admOpen;
+  $('aS').onclick = async () => {
+    try {
+      const n = $('aN').value.trim(), o = $('aO').value.trim(), a = $('a1').value.trim(), b = $('a2').value.trim();
+      if (n !== me.name) await accRpc('acc_set_name', { p_name: n });
+      if (a || b || o) {
+        if (!/^\d{6}$/.test(a)) return msg('PIN ใหม่ต้องเป็นตัวเลข 6 หลัก');
+        if (a !== b) return msg('PIN ใหม่สองช่องไม่ตรงกัน');
+        await accRpc('acc_change_pin', { p_old: o, p_new: a });
+        $('aO').value = $('a1').value = $('a2').value = '';
+      }
+      me.name = n; msg('บันทึกแล้ว', true);
+    } catch (e) { msg(e.message); }
+  };
+}
+const ROLES = ['ขาย', 'หัวหน้าขาย', 'ผลิต', 'admin'];
+async function admOpen() {
+  const list = (await accRpc('adm_users')).filter(u => u.role !== 'พนักงาน');
+  const sel = (v, id) => `<select data-k="role" ${id ? '' : 'id="nR"'} style="padding:5px">${ROLES.map(r => `<option ${r === v ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  const m = accBox(`<h3 style="margin:0 0 10px">จัดการผู้ใช้</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;border-bottom:1px solid #ddd"><th>ชื่อ</th><th>ฝ่าย</th><th>ใช้งาน</th><th></th></tr>
+    ${list.map(u => `<tr data-id="${u.id}" style="border-bottom:1px solid #eee"><td><input data-k="name" value="${esc(u.name)}" style="width:100%;padding:5px;box-sizing:border-box"></td>
+      <td>${sel(u.role, 1)}</td><td style="text-align:center"><input data-k="active" type="checkbox" ${u.active ? 'checked' : ''}></td>
+      <td style="white-space:nowrap"><button data-a="save" ${BT}>บันทึก</button><button data-a="pin" ${BT2}>รีเซ็ต PIN</button></td></tr>`).join('')}</table>
+    <h4 style="margin:16px 0 6px">+ เพิ่มผู้ใช้</h4>
+    <input id="nN" placeholder="ชื่อ" style="padding:6px"> ${sel('ผลิต')} <input id="nP" placeholder="PIN 6 หลัก" inputmode="numeric" maxlength="6" style="padding:6px;width:110px"> <button id="nA" ${BT}>เพิ่ม</button>
+    <h4 style="margin:16px 0 6px">พนักงาน (รหัสพนักงาน + รหัสกลาง)</h4><div id="eS" style="font-size:13px;color:#667">กำลังโหลด…</div>
+    <input id="cP" type="password" placeholder="รหัสกลางใหม่ (อย่างน้อย 6 ตัว)" style="padding:6px;width:220px"> <button id="cB" ${BT}>ตั้งรหัสกลาง</button>
+    <h4 style="margin:16px 0 6px">พนักงานที่เป็น "ผู้บันทึก" (เข้าระบบ PSF อัตโนมัติ)</h4>
+    <input id="rQ" placeholder="ค้นหา รหัส / ชื่อ / แผนก" style="padding:6px;width:220px"> <button id="rS" ${BT2}>ค้นหา</button>
+    <div id="rL" style="max-height:240px;overflow:auto;font-size:14px;margin-top:6px"></div>
+    <div id="uE" style="min-height:18px;font-size:13px;color:#c33;margin-top:6px"></div><button id="uB" ${BT2}>กลับ</button>`);
+  const msg = (t, ok) => { const e = m.querySelector('#uE'); e.style.color = ok ? '#2d6a4f' : '#c33'; e.textContent = t; };
+  m.querySelector('#uB').onclick = accOpen;
+  const est = async () => { try { const x = await accRpc('adm_emp_status'); m.querySelector('#eS').textContent = (x.has_pw ? 'ตั้งรหัสกลางแล้ว' : '⚠ ยังไม่ได้ตั้งรหัสกลาง') +
+    ' · รายชื่อ ' + x.total + ' คน · ทำงานอยู่ ' + x.active + ' · มีบัญชี ' + x.accounts + (x.last_sync ? ' · ซิงก์ล่าสุด ' + new Date(x.last_sync).toLocaleString('th-TH') : ' · ยังไม่เคยซิงก์'); } catch (e) { m.querySelector('#eS').textContent = e.message; } };
+  est();
+  const rl = async () => { try { const L = await accRpc('adm_emp_list', { p_q: m.querySelector('#rQ').value.trim() });
+    m.querySelector('#rL').innerHTML = L.length ? L.map(e => `<label style="display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #eee"><input type="checkbox" data-e="${esc(e.emp_id)}" ${e.recorder ? 'checked' : ''}> ${esc(e.emp_id)} · ${esc(e.name)} <span style="color:#889">${esc(e.dept || '')}</span></label>`).join('') : '<div style="color:#889">ไม่พบ</div>';
+    m.querySelectorAll('#rL input[data-e]').forEach(c => c.onchange = async () => { try { await accRpc('adm_emp_set_recorder', { p_emp: c.dataset.e, p_on: c.checked }); msg((c.checked ? 'ตั้ง ' : 'ยกเลิก ') + c.dataset.e + ' เป็นผู้บันทึกแล้ว (มีผลเมื่อเจ้าตัวเข้าระบบใหม่)', true); } catch (e) { c.checked = !c.checked; msg(e.message); } });
+  } catch (e) { m.querySelector('#rL').textContent = e.message; } };
+  m.querySelector('#rS').onclick = rl; m.querySelector('#rQ').onkeydown = e => { if (e.key === 'Enter') rl(); }; rl();
+  m.querySelector('#cB').onclick = async () => { try { await accRpc('adm_set_central_pw', { p_pw: m.querySelector('#cP').value }); m.querySelector('#cP').value = ''; msg('ตั้งรหัสกลางแล้ว — มีผลกับพนักงานทุกคนทันที' + (window.__wsPost ? ' (กดซิงก์เพื่อสร้างบัญชีให้คนที่ยังไม่มี)' : ''), true); est(); } catch (e) { msg(e.message); } };
+  if (m.querySelector('#sB')) m.querySelector('#sB').onclick = async () => { msg('กำลังซิงก์…', true); try { const r = await window.__wsPost('syncEmployees', []); msg('ซิงก์แล้ว ' + r.rows + ' คน · สร้างบัญชีใหม่ ' + r.new + ' · ปิด ' + r.off + (r.need_pw ? ' · ⚠ ตั้งรหัสกลางก่อน แล้วซิงก์อีกครั้ง' : ''), true); est(); } catch (e) { msg(e.message); } };
+  m.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const tr = b.closest('tr'), id = tr.dataset.id, g = k => tr.querySelector(`[data-k="${k}"]`);
+    try {
+      if (b.dataset.a === 'save') { await accRpc('adm_update', { p_id: id, p_name: g('name').value, p_role: g('role').value, p_active: g('active').checked }); msg('บันทึก ' + g('name').value + ' แล้ว', true); }
+      else { const p = prompt('PIN ใหม่ 6 หลักของ ' + g('name').value); if (p == null) return; await accRpc('adm_reset_pin', { p_id: id, p_pin: p.trim() }); msg('รีเซ็ต PIN ของ ' + g('name').value + ' แล้ว — แจ้งให้เจ้าตัวเปลี่ยนเองภายหลัง', true); }
+    } catch (e) { msg(e.message); }
+  });
+  m.querySelector('#nA').onclick = async () => {
+    try { await accRpc('adm_add_user', { p_name: m.querySelector('#nN').value, p_role: m.querySelector('#nR').value, p_pin: m.querySelector('#nP').value.trim() }); admOpen(); }
+    catch (e) { msg(e.message); }
+  };
+}
+function accButton() {
+  const b = document.createElement('button'); b.textContent = '👤 บัญชี';
+  b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:99998;padding:7px 12px;border:0;border-radius:18px;background:#2d6a4fdd;color:#fff;font-size:13px;cursor:pointer;box-shadow:0 2px 6px #0003';
+  b.onclick = () => accOpen().catch(e => alert(e.message)); document.body.appendChild(b);
+}
+
+(async function () {
+  try {
+    await login();
+    /* เข้าระบบของเว็บคลังอัตโนมัติตามบัญชีระบบใหม่ (admin → ผู้ดูแลระบบ · ผู้บันทึก → staff) — บัญชีที่ไม่ได้สิทธิ์ยังใส่รหัสเองแบบเดิมได้ */
+    const ssoP = post('loginWithSupabase', []).then(r => {
+      try {
+        if (r && r.name) localStorage.setItem('psf_actor', r.name);
+        if (r && r.success && r.token) localStorage.setItem('psf_auth_v1', JSON.stringify({ role: r.role, token: r.token, exp: r.exp, via: 'ws' }));
+      } catch (e) {}
+    }).catch(() => {});
+    const res = await post('__shell', []);
+    await ssoP;
+    let html = res.html;
+    const inject = '<script>' + SHIM + '<\/script>';
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
+    document.open(); document.write(html); document.close();
+    setTimeout(accButton, 800);
+
+  } catch (e) {
+    document.getElementById('ld').innerHTML = '<div style="max-width:520px;text-align:center">เปิด Work Space ไม่สำเร็จ: ' + esc(e.message || e) +
+      '</div><a href="' + OLD + '">เปิดแบบเดิม (Apps Script)</a> · <a href="#" onclick="sbc.auth.signOut().then(()=>location.reload());return false">ออกจากระบบ</a>';
+  }
+})();
+</script>
+</body>
+</html>
