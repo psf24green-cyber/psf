@@ -1,5 +1,5 @@
 /* คลังสินค้า: คำสั่งอ่านข้อมูลจาก Supabase (สำเนาชีต ส่งทุก 5 นาที) แทน Apps Script — เร็วกว่า
-   วิธีทำ: รันโค้ดฝั่งเซิร์ฟเวอร์เดิม "ตัวจริง" (เก็บใน Supabase: app_code 'stock_read_v1') บนเบราว์เซอร์
+   วิธีทำ: รันโค้ดฝั่งเซิร์ฟเวอร์เดิม "ตัวจริง" (เก็บใน Supabase: app_code 'stock_read_v2') บนเบราว์เซอร์
    โดยจำลอง SpreadsheetApp ให้อ่านจากสำเนา (ค่าตามที่แสดงในชีต = getDisplayValues) → ผลลัพธ์ตรงของเดิม
    ถ้าสำเนาไม่พร้อม/ผิดพลาด → ถอยไปเรียก Apps Script ตามเดิม (index.html จัดการ)                         */
 (function (G) {
@@ -9,13 +9,14 @@
     const r = await fetch(SB + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const j = await r.json(); if (!r.ok) throw new Error(j && j.message || ('Supabase ' + r.status)); return j;
   }
-  const NEED = ['รายการสินค้า', 'รับเข้า', 'จ่ายออก', 'ปรับปรุงสินค้า', 'ประวัติแก้ไขสินค้า'];
+  const NEED = ['รายการสินค้า', 'รับเข้า', 'จ่ายออก', 'ปรับปรุงสินค้า', 'ประวัติแก้ไขสินค้า', 'แผนก'];
+  const OPT = ['สรุปประวัติปีเก่า', '__props'];   // มีหรือไม่มีก็ได้
   let cache = null, cacheAt = 0, codeP = null, names = null;
   async function load() {
     if (cache && Date.now() - cacheAt < 60000) return cache;
-    const [rows, st] = await Promise.all([rpc('stk_sheets', { p_names: NEED }), rpc('stk_status')]);
+    const [rows, st] = await Promise.all([rpc('stk_sheets', { p_names: NEED.concat(OPT) }), rpc('stk_status')]);
     for (const n of NEED) if (!rows[n] || !rows[n].length || !Array.isArray(rows[n][0].a)) throw new Error('สำเนา ' + n + ' ยังไม่พร้อม');
-    names = st.map(s => s.sheet); cache = rows; cacheAt = Date.now(); return cache;
+    names = st.map(s => s.sheet).filter(n => n !== '__props'); cache = rows; cacheAt = Date.now(); codeP = null; return cache;
   }
   function fakeSS(data) {
     function sheet(n) {
@@ -37,25 +38,32 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   const Utilities = { formatDate: (d, tz, f) => f.replace(/yyyy|MM|dd|HH|mm|ss|M|d/g, t => ({ yyyy: d.getFullYear(), MM: pad(d.getMonth() + 1), dd: pad(d.getDate()), HH: pad(d.getHours()), mm: pad(d.getMinutes()), ss: pad(d.getSeconds()), M: d.getMonth() + 1, d: d.getDate() }[t])) };
   async function engine() {
-    if (!codeP) codeP = rpc('app_code_get', { p_k: 'stock_read_v1' }).then(src => {
+    if (!codeP) codeP = rpc('app_code_get', { p_k: 'stock_read_v2' }).then(src => {
       if (!src) throw new Error('ไม่มีโค้ดอ่าน');
       const box = { ss: null };
       const SpreadsheetApp = { openById: () => box.ss };
-      const PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
+      const PropertiesService = { getScriptProperties: () => ({ getProperty: k => {
+        const p = (cache && cache['__props']) || []; const r = p.find(x => x.a && x.a[0] === k); return r ? (r.a[1] || null) : null; } }) };
+      const LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) };
+      const Session = { getActiveUser: () => ({ getEmail: () => '' }), getScriptTimeZone: () => 'Asia/Bangkok' };
       const CacheService = { getScriptCache: () => ({ get: () => null, put: () => {} }) };
-      const fns = new Function('SpreadsheetApp', 'Utilities', 'PropertiesService', 'CacheService',
-        src + '\nreturn { getRecentActivity, getWithdrawHistory, getAdjustHistory, getItemHistory, getUsageReport };')(SpreadsheetApp, Utilities, PropertiesService, CacheService);
+      const fns = new Function('SpreadsheetApp', 'Utilities', 'PropertiesService', 'CacheService', 'LockService', 'Session',
+        src + '\nreturn { getRecentActivity, getWithdrawHistory, getAdjustHistory, getItemHistory, getUsageReport, getHomeBundle: getHomeBundle_, getInventory };')(SpreadsheetApp, Utilities, PropertiesService, CacheService, LockService, Session);
       return { box, fns };
     }).catch(e => { codeP = null; throw e; });
     return codeP;
   }
   const API = {};
-  ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport'].forEach(fn => {
+  ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport', 'getHomeBundle', 'getInventory'].forEach(fn => {
     API[fn] = async function () {
-      const [eng, data] = await Promise.all([engine(), load()]);
+      const data = await load(); const eng = await engine();
       eng.box.ss = fakeSS(data);
       return JSON.parse(JSON.stringify(eng.fns[fn].apply(null, arguments)));
     };
   });
-  G.__STK_R2 = API;
+  /* เปิดใช้จริงเฉพาะคำสั่งที่ตรวจแล้วว่าผลตรงของเดิม · ตัวใหม่ทดสอบได้ด้วย localStorage stk_r2_test = 1 */
+  const VERIFIED = ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport'];
+  let test = false; try { test = localStorage.getItem('stk_r2_test') === '1'; } catch (e) {}
+  G.__STK_R2_ALL = API;
+  G.__STK_R2 = test ? API : VERIFIED.reduce((o, k) => (o[k] = API[k], o), {});
 })(window);
