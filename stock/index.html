@@ -30,7 +30,11 @@ const SHIM = '(' + function (OLD) {
       if (name === 'withUserObject') return function (o) { return runner(ok, fail, o); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        var R2 = window.__STK_R2 && window.__STK_R2[name] && localStorage.getItem('stk_r2') === '1' ? window.__STK_R2[name] : null;
+        /* อ่านจากสำเนา Supabase (เร็ว) — ตรวจแล้วผลตรงของเดิม 10/10 · หลังมีการบันทึก ใช้ Apps Script ไปก่อน 6 นาที
+           (สำเนาส่งทุก 5 นาที จะได้เห็นรายการที่เพิ่งบันทึกทันที) · ปิดได้: localStorage stk_r2_off = 1 */
+        if (!/^get/.test(String(name))) { try { localStorage.setItem('stk_r2_until', String(Date.now() + 6 * 60000)); } catch (e) {} }
+        var fresh = Number(localStorage.getItem('stk_r2_until') || 0) < Date.now();
+        var R2 = window.__STK_R2 && window.__STK_R2[name] && fresh && localStorage.getItem('stk_r2_off') !== '1' ? window.__STK_R2[name] : null;
         var p = R2 ? R2.apply(null, args).catch(function (e) { console.warn('STK R2 ' + name + ':', e.message); return window.__wsPost(String(name), args); }) : window.__wsPost(String(name), args);
         p.then(function (res) { if (ok) ok(res, uo); },
           function (err) { if (fail) fail(err, uo); else console.error(name, err); });
