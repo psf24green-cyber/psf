@@ -210,7 +210,7 @@ function accButton() {
     /* (7/12/2026) Chrome เติมรหัสพนักงานที่จำไว้ลงช่องค้นหาเอง → ปิด autofill + ล้างค่าที่เป็นตัวเลข 6 หลักตอนเปิดหน้า */
     const noFill = '<script>(function(){function f(){document.querySelectorAll("input:not([type=password])").forEach(function(i){if(i.type==="search"||/ค้น|search/i.test(i.placeholder||"")||/search/i.test(i.id||"")){i.setAttribute("autocomplete","off");if(/^\\d{6}$/.test(i.value)){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));}}});}document.addEventListener("DOMContentLoaded",f);[300,1200,3000].forEach(function(t){setTimeout(f,t);});})();<\/script>';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
-    html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, noFill + '</body>') : html + noFill;
+    { const k = html.toLowerCase().lastIndexOf('</body>'); html = k >= 0 ? html.slice(0, k) + noFill + html.slice(k) : html + noFill; } /* ใส่ก่อน </body> ตัวสุดท้าย — ตัวแรกอาจอยู่ในสตริงของสคริปต์ (หน้าพิมพ์) */
     document.open(); document.write(html); document.close();
     setTimeout(accButton, 800);
     /* กันพลาด: ถ้ายังไม่ได้บัตรผ่าน ลองขออีกครั้งหลังหน้าโหลด แล้ววาดปุ่ม "เข้าระบบ PSF" ใหม่ */
