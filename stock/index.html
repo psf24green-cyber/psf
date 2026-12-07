@@ -199,6 +199,21 @@ function accButton() {
       } catch (e) {}
     }).catch(() => {});
     try { if (window.__STK_R2_PRELOAD && localStorage.getItem('stk_r2_off') !== '1') window.__STK_R2_PRELOAD(); } catch (e) {}
+    if (/[?&]cmp=rm\b/.test(location.search)) {   // หน้าทดสอบ: เทียบรายงาน RM (Apps Script vs Supabase) — อ่านอย่างเดียว
+      document.body.innerHTML = '<div style="font:14px sans-serif;padding:16px;max-width:1100px;margin:auto"><h3>เทียบรายงาน RM: Apps Script ↔ Supabase</h3><p id="cS">กำลังเทียบ… (ประมาณ 1–2 นาที)</p><textarea id="cO" style="width:100%;height:420px;font:12px monospace"></textarea><p><button id="cC" style="padding:8px 16px;font-size:15px">📋 คัดลอกผล</button></p></div>';
+      const A = window.__STK_R2_ALL, J = x => JSON.stringify(x), out = [], O = document.getElementById('cO');
+      const cmp = async (fn, args) => { const t0 = Date.now(); let a, b, e1 = '', e2 = ''; try { a = await post(fn, args); } catch (e) { e1 = e.message; } const t1 = Date.now(); try { b = await A[fn].apply(null, args); } catch (e) { e2 = e.message; } const t2 = Date.now(), sa = J(a), sb = J(b); let d = ''; if (sa !== sb) { let i = 0; while (i < sa.length && sa[i] === sb[i]) i++; d = ' @' + i + ' GS:' + String(sa).slice(Math.max(0, i - 60), i + 80) + ' || SB:' + String(sb).slice(Math.max(0, i - 60), i + 80); } out.push(fn + ' ' + J(args).slice(0, 60) + ' → ' + (sa === sb ? 'SAME' : 'DIFF') + ' gs=' + (t1 - t0) + 'ms sb=' + (t2 - t1) + 'ms len=' + (sa || '').length + (e1 ? ' E1:' + e1 : '') + (e2 ? ' E2:' + e2 : '') + d); O.value = out.join('\n'); };
+      await ssoP;
+      const meta = await post('getRmLoadMeta', []); out.push('META ' + J(meta).slice(0, 400));
+      await cmp('getRmLoadMeta', []); await cmp('getRmStockSummary', []); await cmp('getRmArchiveStatus', []); await cmp('getRmLoadList', [{}]); await cmp('getRmLoadDashboard', [{}]);
+      const now = new Date(), pv = new Date(now.getFullYear(), now.getMonth() - 1, 1), ym2 = pv.getFullYear() + '-' + String(pv.getMonth() + 1).padStart(2, '0');
+      const depts = (meta && (meta.depts || meta.departments || meta.lines)) || [''];
+      for (const d of depts.slice(0, 3)) { await cmp('getRmMonthlyComparison', [ym2, d]); await cmp('getRmStdRatio', [d]); }
+      await cmp('getRmLoadPct', [{}]); await cmp('getRmLoadPct', [{ month: ym2 }]);
+      document.getElementById('cS').textContent = 'เสร็จแล้ว — กดคัดลอก แล้ววางในแชต Claude';
+      document.getElementById('cC').onclick = () => { O.select(); try { navigator.clipboard.writeText(O.value); } catch (e) { document.execCommand('copy'); } document.getElementById('cS').textContent = 'คัดลอกแล้ว ✓ วางในแชตได้เลย'; };
+      return;
+    }
     const res = await post('__shell', []);
     await ssoP;
     let html = res.html;
