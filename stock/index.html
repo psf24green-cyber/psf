@@ -205,6 +205,7 @@ function accButton() {
       const TO = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('หมดเวลา ' + ms / 1000 + ' วิ')), ms))]);
       const S = t => { document.getElementById('cS').textContent = t; };
       const cmp = async (fn, args) => { S('กำลังเทียบ ' + fn + ' …'); const t0 = Date.now(); let a, b, e1 = '', e2 = ''; try { a = await TO(post(fn, args), 120000); } catch (e) { e1 = e.message; } const t1 = Date.now(); try { b = await TO(A[fn].apply(null, args), 60000); } catch (e) { e2 = e.message; } const t2 = Date.now(), sa = J(a), sb = J(b); let d = ''; if (sa !== sb) { let i = 0; while (i < sa.length && sa[i] === sb[i]) i++; d = ' @' + i + ' GS:' + String(sa).slice(Math.max(0, i - 60), i + 80) + ' || SB:' + String(sb).slice(Math.max(0, i - 60), i + 80); } out.push(fn + ' ' + J(args).slice(0, 60) + ' → ' + (sa === sb ? 'SAME' : 'DIFF') + ' gs=' + (t1 - t0) + 'ms sb=' + (t2 - t1) + 'ms len=' + (sa || '').length + (e1 ? ' E1:' + e1 : '') + (e2 ? ' E2:' + e2 : '') + d); O.value = out.join('\n'); };
+      document.getElementById('cC').onclick = () => { O.select(); try { navigator.clipboard.writeText(O.value); } catch (e) { document.execCommand('copy'); } document.getElementById('cS').textContent = 'คัดลอกแล้ว ✓ วางในแชตได้เลย'; };
       window.onerror = (m) => S('ผิดพลาด: ' + m);
       try {
       S('กำลังเข้าระบบ…'); await TO(ssoP, 30000).catch(() => {});
@@ -217,7 +218,6 @@ function accButton() {
       await cmp('getRmLoadPct', [{}]); await cmp('getRmLoadPct', [{ month: ym2 }]);
       S('เสร็จแล้ว — กดคัดลอก แล้ววางในแชต Claude');
       } catch (e) { out.push('ERROR ' + e.message); O.value = out.join('\n'); S('ผิดพลาด: ' + e.message + ' — กดคัดลอกแล้ววางในแชตได้เลย'); }
-      document.getElementById('cC').onclick = () => { O.select(); try { navigator.clipboard.writeText(O.value); } catch (e) { document.execCommand('copy'); } document.getElementById('cS').textContent = 'คัดลอกแล้ว ✓ วางในแชตได้เลย'; };
       return;
     }
     const res = await post('__shell', []);
