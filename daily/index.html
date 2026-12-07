@@ -43,9 +43,14 @@ const SHIM = '(' + function (EXEC, SB) {
     }
   };
   var R2 = window.DPR_READ2 ? window.DPR_READ2(rpc, bridge) : {};   /* read2.js: คำสั่งอ่านหน้าประวัติ ฯลฯ */
+  /* fr.js: PSF Report (getFullDailyReportData) จากสำเนา Supabase — เทียบแล้วตรง 7/12/2026 · ปิดได้: localStorage dpr_fr_off = 1 */
+  try { if (window.DPR_FR && localStorage.getItem('dpr_fr_off') !== '1') { var FR = window.DPR_FR(rpc); R2.getFullDailyReportData = FR.getFullDailyReportData; } } catch (e) { }
+  /* หลังบันทึก/แก้/ลบ 6 นาที (สำเนาส่งทุก 5 นาที) → อ่านจาก Apps Script ก่อน จะได้เห็นข้อมูลที่เพิ่งบันทึกทันที */
+  function fresh() { try { return Number(localStorage.getItem('dpr_r2_until') || 0) < Date.now(); } catch (e) { return true; } }
   function call(fn, args) {
     if (LOCAL[fn]) return LOCAL[fn].apply(null, args);
-    if (R2[fn]) { var p = R2[fn].apply(null, args); if (p) return p.catch(function () { return bridge(fn, args); }); }
+    if (!/^get|^list|^check|^verify/.test(fn)) { try { localStorage.setItem('dpr_r2_until', String(Date.now() + 6 * 60000)); } catch (e) { } }
+    if (R2[fn] && fresh()) { var p = R2[fn].apply(null, args); if (p) return p.catch(function () { return bridge(fn, args); }); }
     return fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
@@ -253,7 +258,8 @@ function accButton() {
     if (!j.ok) throw new Error(j.error);
     let html = j.result.html;
     let r2 = ''; try { r2 = await (await fetch('read2.js', { cache: 'no-cache' })).text(); } catch (e) {}
-    const inject = '<script>' + r2 + '<\/script><script>' + SHIM + '<\/script>';
+    let fr = ''; try { fr = await (await fetch('fr.js', { cache: 'no-cache' })).text(); } catch (e) {}
+    const inject = '<script>' + r2 + '<\/script><script>' + fr + '<\/script><script>' + SHIM + '<\/script>';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
     document.open(); document.write(html); document.close();
     setTimeout(accButton, 800);
