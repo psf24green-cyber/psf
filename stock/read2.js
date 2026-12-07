@@ -83,7 +83,7 @@
   /* เปิดใช้จริงเฉพาะคำสั่งที่ตรวจแล้วว่าผลตรงของเดิม · ตัวใหม่ทดสอบได้ด้วย localStorage stk_r2_test = 1 */
   const VERIFIED = ['getRecentActivity', 'getWithdrawHistory', 'getAdjustHistory', 'getItemHistory', 'getUsageReport', 'getHomeBundle', 'getInventory',
     // RM (7/12/2026 เทียบแล้วตรง Apps Script ทุกตัว)
-    'getRmArchiveStatus', 'getRmLoadList', 'getRmLoadDashboard', 'getRmMonthlyComparison', 'getRmStdRatio', 'getRmLoadPct'];
+    'getRmLoadMeta', 'getRmStockSummary', 'getRmArchiveStatus', 'getRmLoadList', 'getRmLoadDashboard', 'getRmMonthlyComparison', 'getRmStdRatio', 'getRmLoadPct'];
   let test = false; try { test = localStorage.getItem('stk_r2_test') === '1'; } catch (e) {}
   G.__STK_R2_ALL = API;
   G.__STK_R2_PRELOAD = () => load().then(engine).catch(e => console.warn('STK R2 preload:', e.message));   // เริ่มโหลดสำเนาตั้งแต่ตอนเปิดหน้า
