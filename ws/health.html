@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🩺 สุขภาพระบบ PSF</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:"Sarabun",system-ui,sans-serif;background:#f6f4ee;margin:0;color:#1f2937}
+  .wrap{max-width:1000px;margin:auto;padding:16px}
+  h1{font-size:20px;margin:0 0 4px}.sub{color:#6b7280;font-size:13px;margin-bottom:12px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid #f1f1f1;text-align:left}
+  th{background:#fafaf7;font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
+  .ok{color:#15803d;font-weight:600}.warn{color:#b45309;font-weight:600}.bad{color:#b91c1c;font-weight:600}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.d-ok{background:#22c55e}.d-warn{background:#f59e0b}.d-bad{background:#ef4444}
+  details summary{cursor:pointer;color:#374151;font-size:13px;margin-top:6px}
+  a{color:#1d4ed8}button{padding:6px 12px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer}
+  .muted{color:#6b7280;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🩺 สุขภาพระบบ PSF</h1>
+  <div class="sub" id="sub">กำลังโหลด…</div>
+  <div id="main"></div>
+  <div class="card">
+    <b>ตรวจเพิ่มใน Google (เปิดในบัญชี psf24green)</b>
+    <ul class="muted" style="font-size:13px;line-height:1.8">
+      <li><a href="https://script.google.com/home/executions" target="_blank">การดำเนินการของฉัน</a> — ดูงานที่ล้มเหลว / รันนาน (เกิน 6 นาที = หมดเวลา)</li>
+      <li><a href="https://script.google.com/home/triggers" target="_blank">ทริกเกอร์ของฉัน</a> — คอลัมน์ "อัตราข้อผิดพลาด" ควรใกล้ 0%</li>
+      <li>จำนวนเวอร์ชัน: ห้ามเกิน 200 ต่อแอป (ตรวจ 7/12/2026: คลัง 20 · Work Space 20 · Daily 78 · อื่น ≤ 124)</li>
+    </ul>
+  </div>
+</div>
+<script>
+const SB = { url: 'https://vjobjzbyagodjvazwlgt.supabase.co', key: 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82' };
+const sbc = supabase.createClient(SB.url, SB.key);
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtT = t => t ? new Date(t).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+const ago = (t, now) => { if (!t) return null; return Math.round((new Date(now) - new Date(t)) / 60000); };
+const agoTxt = m => m == null ? 'ไม่มีข้อมูล' : m < 1 ? 'เมื่อสักครู่' : m < 60 ? m + ' นาทีที่แล้ว' : m < 1440 ? Math.floor(m / 60) + ' ชม. ' + (m % 60) + ' นาทีที่แล้ว' : Math.floor(m / 1440) + ' วันที่แล้ว';
+const lv = (m, warn, bad) => m == null ? 'bad' : m >= bad ? 'bad' : m >= warn ? 'warn' : 'ok';
+const row = (name, what, m, lvl, extra) => `<tr><td><span class="dot d-${lvl}"></span>${esc(name)}</td><td class="muted">${esc(what)}</td><td class="${lvl}">${agoTxt(m)}</td><td class="muted">${extra || ''}</td></tr>`;
+async function load() {
+  const { data: s } = await sbc.auth.getSession();
+  if (!s.session) { $('sub').innerHTML = 'ยังไม่ได้เข้าสู่ระบบ — <a href="./">เข้าสู่ระบบที่ Work Space</a> แล้วกลับมาหน้านี้'; return; }
+  const { data: h, error } = await sbc.rpc('sys_health');
+  if (error) { $('sub').innerHTML = '<span class="bad">' + esc(error.message) + '</span> (หน้านี้สำหรับผู้ดูแลระบบเท่านั้น)'; return; }
+  const now = h.now;
+  // สำเนาทุก 5 นาที → เหลือง > 30 นาที · แดง > 2 ชม. (ชีตที่ไม่เปลี่ยนจะไม่อัปเดตเวลา จึงดูเวลาล่าสุดของทั้งแอป)
+  const mS = ago(h.stock && h.stock.last, now), mD = ago(h.daily && h.daily.last, now);
+  const mL = ago(h.dailyLog && h.dailyLog.last, now), mH = ago(h.hr && h.hr.last, now);
+  const pend = (h.pckSync && h.pckSync.pending) || 0, mP = ago(h.pckSync && h.pckSync.oldest, now);
+  const rows = [
+    row('คลังสินค้า → Supabase', 'สำเนาชีตคลัง + RM (ทุก 5 นาที)', mS, lv(mS, 30, 120), `${h.stock.sheets || 0} ชีต · ${(h.stock.rows || 0).toLocaleString()} แถว`),
+    row('Daily Report → Supabase', 'สำเนาทุกชีต (ทุก 5 นาที)', mD, lv(mD, 30, 120), `${h.daily.sheets || 0} ชีต · ${(h.daily.rows || 0).toLocaleString()} แถว`),
+    row('Daily บันทึกผ่านหน้าใหม่', 'สำเนาคำสั่งบันทึก (dpr_log)', mL, mL == null ? 'warn' : 'ok', `24 ชม.: ${h.dailyLog.n24 || 0} รายการ`),
+    row('นับ PCK → ชีต', 'ส่งจาก Supabase ลงชีต (ทุก 1 นาที)', pend ? mP : 0, pend ? lv(mP, 5, 30) : 'ok', pend ? `<span class="warn">ค้าง ${pend} รายการ</span>` : 'ไม่มีค้าง'),
+    row('รายชื่อพนักงาน (HRMS)', 'ซิงก์บัญชีพนักงาน (ทุกเช้า)', mH, lv(mH, 1500, 2880), `ทำงานอยู่ ${h.hr.active || 0} คน`)
+  ];
+  const bad = rows.filter(r => r.includes('d-bad')).length, warn = rows.filter(r => r.includes('d-warn')).length;
+  $('sub').innerHTML = `ข้อมูล ณ ${fmtT(now)} · ${bad ? '<span class="bad">ผิดปกติ ' + bad + '</span>' : warn ? '<span class="warn">ต้องดู ' + warn + '</span>' : '<span class="ok">ปกติทั้งหมด</span>'} · <button onclick="load()">รีเฟรช</button>`;
+  const det = (t, list) => `<details><summary>${t} — ดูรายชีต</summary><table><tr><th>ชีต</th><th class="n">แถว</th><th>อัปเดตล่าสุด</th></tr>${(list || []).map(x => `<tr><td>${esc(x.s)}</td><td class="n">${(x.n || 0).toLocaleString()}</td><td class="muted">${fmtT(x.at)}</td></tr>`).join('')}</table></details>`;
+  $('main').innerHTML = `<div class="card"><table><tr><th>ระบบ</th><th>งาน</th><th>ล่าสุด</th><th>รายละเอียด</th></tr>${rows.join('')}</table>
+    <div class="muted" style="margin-top:8px">🟢 ปกติ · 🟡 ช้ากว่าปกติ · 🔴 หยุดทำงาน — ชีตที่ไม่มีการเปลี่ยนแปลงจะไม่อัปเดตเวลา</div>
+    ${det('คลังสินค้า', h.stock.list)}${det('Daily Report', h.daily.list)}</div>`;
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
