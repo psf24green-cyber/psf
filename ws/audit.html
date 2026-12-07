@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>📜 ประวัติการแก้ไข PSF</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:"Sarabun",system-ui,sans-serif;background:#f6f4ee;margin:0;color:#1f2937}
+  .wrap{max-width:1150px;margin:auto;padding:16px}
+  h1{font-size:20px;margin:0 0 4px}.sub{color:#6b7280;font-size:13px;margin-bottom:12px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:12px}
+  .flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .flt input,.flt select{padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;font:inherit}
+  button{padding:6px 12px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font:inherit}
+  button.p{background:#4d6b3c;color:#fff;border-color:#4d6b3c}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:6px 8px;border-bottom:1px solid #f1f1f1;text-align:left;vertical-align:top}
+  th{background:#fafaf7;font-weight:600;position:sticky;top:0}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+  .t-คลังสินค้า{background:#ecfdf5;color:#065f46}.t-Daily{background:#eff6ff;color:#1e40af}
+  .muted{color:#6b7280;font-size:12px}.det{color:#4b5563;font-size:12.5px;max-width:520px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{font-size:12px;background:#f3f4f6;border-radius:99px;padding:2px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📜 ประวัติการแก้ไข (รวมทุกแอป)</h1>
+  <div class="sub" id="sub">สำหรับผู้ดูแลระบบ · ข้อมูลจากบันทึกของแต่ละแอป (สำเนาทุก 5 นาที)</div>
+  <div class="card">
+    <div class="flt">
+      จาก <input type="date" id="f1"> ถึง <input type="date" id="f2">
+      <select id="fa"><option value="">ทุกแอป</option><option>Daily Report</option><option>คลังสินค้า</option><option>Daily (หน้าใหม่)</option></select>
+      <input id="fq" placeholder="ค้น: ชื่อคน / การกระทำ / สินค้า / เลขใบเบิก" style="flex:1;min-width:220px">
+      <label class="muted"><input type="checkbox" id="fl"> ซ่อน "เข้าสู่ระบบ"</label>
+      <button class="p" onclick="load()">ค้นหา</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="card" style="padding:0;overflow:auto;max-height:70vh"><table><thead><tr><th style="width:130px">เวลา</th><th style="width:110px">แอป</th><th style="width:120px">ใคร</th><th>ทำอะไร</th><th>รายการ / รายละเอียด</th></tr></thead><tbody id="tb"><tr><td colspan="5" class="muted">กำลังโหลด…</td></tr></tbody></table></div>
+  <div class="muted">แหล่งข้อมูล: Daily = ชีต Data_AuditLog · คลังสินค้า = ชีต "ประวัติแก้ไขสินค้า" (รวมแก้ไขใบเบิก/ยอดรับเข้า) · Daily (หน้าใหม่) = คำสั่งบันทึกจากหน้า GitHub</div>
+</div>
+<script>
+const sbc = supabase.createClient('https://vjobjzbyagodjvazwlgt.supabase.co', 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82');
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const iso = d => { const x = new Date(d.getTime() + 7 * 3600000); return x.toISOString().slice(0, 10); };
+$('f2').value = iso(new Date()); $('f1').value = iso(new Date(Date.now() - 7 * 86400000)); $('fl').checked = true;
+const fmt = t => { const d = new Date(t); return isNaN(d) ? esc(t) : d.toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+async function load() {
+  const { data: s } = await sbc.auth.getSession();
+  if (!s.session) { $('sub').innerHTML = 'ยังไม่ได้เข้าสู่ระบบ — <a href="./">เข้าสู่ระบบที่ Work Space</a> แล้วกลับมาหน้านี้'; $('tb').innerHTML = ''; return; }
+  $('tb').innerHTML = '<tr><td colspan="5" class="muted">กำลังโหลด…</td></tr>';
+  const { data, error } = await sbc.rpc('audit_list', { p_from: $('f1').value, p_to: $('f2').value, p_app: $('fa').value || null, p_q: $('fq').value.trim() || null, p_limit: 2000 });
+  if (error) { $('tb').innerHTML = '<tr><td colspan="5" style="color:#b91c1c">' + esc(error.message) + ' (หน้านี้สำหรับผู้ดูแลระบบเท่านั้น)</td></tr>'; return; }
+  let rows = data || [];
+  if ($('fl').checked) rows = rows.filter(r => !/^เข้าสู่ระบบ|^รหัสไม่ถูกต้อง/.test(r.act));
+  const byWho = {}; rows.forEach(r => { byWho[r.who || '-'] = (byWho[r.who || '-'] || 0) + 1; });
+  $('chips').innerHTML = `<span class="chip"><b>${rows.length.toLocaleString()}</b> รายการ</span>` + Object.entries(byWho).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w, n]) => `<span class="chip" style="cursor:pointer" onclick="$('fq').value=this.dataset.w;load()" data-w="${esc(w)}">${esc(w)} · ${n}</span>`).join('');
+  $('tb').innerHTML = rows.length ? rows.map(r => `<tr><td class="muted">${fmt(r.ts)}</td><td><span class="tag t-${esc(String(r.app).split(' ')[0])}">${esc(r.app)}</span></td><td>${esc(r.who)}</td><td>${esc(r.act)}</td><td class="det">${r.item ? '<b>' + esc(r.item) + '</b><br>' : ''}${esc(r.detail)}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">ไม่พบรายการในช่วงนี้</td></tr>';
+}
+$('fq').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+load();
+</script>
+</body>
+</html>
