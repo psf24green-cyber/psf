@@ -126,7 +126,7 @@ async function accOpen() {
     <div>PIN ใหม่ (ตัวเลข 6 หลัก)</div><input id="a1" type="password" inputmode="numeric" maxlength="6" ${IN}>
     <div>ยืนยัน PIN ใหม่</div><input id="a2" type="password" inputmode="numeric" maxlength="6" ${IN}></div>
     <div id="aE" style="min-height:18px;font-size:13px;color:#c33"></div>
-    <button id="aS" ${BT}>บันทึก</button>${me.role === 'admin' ? `<button id="aU" ${BT2}>จัดการผู้ใช้</button><button ${BT2} onclick="window.open('health.html','_blank')">🩺 สุขภาพระบบ</button><button ${BT2} onclick="window.open('audit.html','_blank')">📜 ประวัติการแก้ไข</button>` : ''}<button id="aX" ${BT2}>ออกจากระบบ</button><button id="aC" ${BT2}>ปิด</button>`);
+    <button id="aS" ${BT}>บันทึก</button>${me.role === 'admin' ? `<button id="aU" ${BT2}>จัดการผู้ใช้</button><button ${BT2} onclick="window.open('health.html','_blank')">🩺 สุขภาพระบบ</button><button ${BT2} onclick="window.open('audit.html','_blank')">📜 ประวัติการแก้ไข</button>` : ''}<button ${BT2} onclick="window.open('lot.html','_blank')">🔎 ตามรอย Lot</button><button id="aX" ${BT2}>ออกจากระบบ</button><button id="aC" ${BT2}>ปิด</button>`);
   const $ = id => m.querySelector('#' + id), msg = (t, ok) => { $('aE').style.color = ok ? '#2d6a4f' : '#c33'; $('aE').textContent = t; };
   $('aC').onclick = () => m.remove();
   $('aX').onclick = async () => { await sbc.auth.signOut(); try { localStorage.removeItem('psf_sso_v1'); } catch (e) {} location.reload(); };

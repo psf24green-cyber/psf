@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🔎 ตามรอย Lot PSF</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:"Sarabun",system-ui,sans-serif;background:#f6f4ee;margin:0;color:#1f2937}
+  .wrap{max-width:1150px;margin:auto;padding:16px}
+  h1{font-size:20px;margin:0 0 4px}.sub{color:#6b7280;font-size:13px;margin-bottom:12px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:12px}
+  h2{font-size:16px;margin:0 0 8px}
+  input,select{padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;font:inherit}
+  button{padding:7px 14px;border-radius:8px;border:1px solid #4d6b3c;background:#4d6b3c;color:#fff;cursor:pointer;font:inherit}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:5px 8px;border-bottom:1px solid #f1f1f1;text-align:left;white-space:nowrap}
+  th{background:#fafaf7;font-weight:600}td.n{text-align:right}
+  .scroll{overflow:auto;max-height:60vh}.muted{color:#6b7280;font-size:12.5px}
+  .kpi{display:flex;gap:10px;flex-wrap:wrap}.kpi div{background:#f3f4ee;border-radius:10px;padding:8px 14px}.kpi b{font-size:18px;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔎 ตามรอย Lot</h1>
+  <div class="sub">รวมข้อมูล Lot จาก แผนผลิต (Plan Production PSF) + Daily Report (ตันผลิต · Bale Transfer · PCK) · ข้อมูลสำเนา อัปเดตทุก 5–30 นาที · ผล QC (FiberDesk) จะเพิ่มภายหลัง</div>
+  <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    Lot <input id="q" placeholder="เช่น B51" style="width:140px" autocomplete="off">
+    ปีแผน <select id="yr"><option value="">ทุกปี</option></select>
+    <button onclick="go()">ค้นหา</button><span id="st" class="muted"></span>
+  </div>
+  <div id="out"></div>
+</div>
+<script>
+const sbc = supabase.createClient('https://vjobjzbyagodjvazwlgt.supabase.co', 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const f2 = v => typeof v === 'number' ? v.toLocaleString('th-TH', { maximumFractionDigits: 3 }) : esc(v);
+let R = null;
+document.getElementById('q').onkeydown = e => { if (e.key === 'Enter') go(); };
+document.getElementById('yr').onchange = draw;
+(async () => {
+  const { data: s } = await sbc.auth.getSession();
+  if (!s.session) { document.getElementById('out').innerHTML = '<div class="card">ต้องเข้าสู่ระบบ Work Space ก่อน — <a href="./">เปิด Work Space</a></div>'; return; }
+  const u = new URLSearchParams(location.search).get('lot'); if (u) { document.getElementById('q').value = u; go(); }
+})();
+async function go() {
+  const lot = document.getElementById('q').value.trim(); if (!lot) return;
+  const st = document.getElementById('st'); st.textContent = 'กำลังค้น…';
+  const { data, error } = await sbc.rpc('lot_trace', { p_lot: lot });
+  if (error) { st.textContent = 'ผิดพลาด: ' + error.message; return; }
+  R = data; st.textContent = '';
+  history.replaceState(null, '', '?lot=' + encodeURIComponent(lot));
+  const ys = [...new Set(R.plan.map(p => p.y).filter(Boolean))].sort((a, b) => b - a);
+  document.getElementById('yr').innerHTML = '<option value="">ทุกปี</option>' + ys.map(y => `<option>${y}</option>`).join('');
+  if (ys.length) document.getElementById('yr').value = ys[0];
+  draw();
+}
+/* ชื่อคอลัมน์แผน: หัวแถว 3 (merge → ใช้ค่าซ้ายสุด) ; ช่องก่อน "Lot" = Spinning, หลัง "Lot" = Fiber */
+function planCols(h) {
+  const h3 = h.h3 || [], h4 = h.h4 || []; let cur = '', lotI = h3.findIndex(x => String(x).trim() === 'Lot');
+  const want = { 'C.No': 'C.No', 'Spec': 'Spec', 'Start Creel': 'เริ่ม', 'Finish Creel': 'จบ', 'F/L run': 'F/L run', 'Remark': 'Remark', 'Position': 'Position' };
+  const out = [];
+  for (let i = 0; i < h3.length; i++) {
+    const t = String(h3[i] || '').trim(); if (t) cur = t; else if (!String(h4[i] || '').trim()) continue;
+    const nm = want[t]; if (!nm) continue;
+    out.push({ i, n: (nm === 'เริ่ม' || nm === 'จบ') ? (i < lotI ? 'Spinning ' : 'Fiber ') + nm : nm });
+  }
+  return out;
+}
+function draw() {
+  if (!R) return;
+  const y = document.getElementById('yr').value, out = [];
+  const plan = R.plan.filter(p => !y || String(p.y) === y);
+  const sum = (sh, k) => R.daily.filter(d => d.sheet === sh).reduce((a, d) => a + (+d.d[k] || 0), 0);
+  out.push(`<div class="card"><h2>Lot ${esc(R.lot)}</h2><div class="kpi">
+    <div>แถวในแผน${y ? ' ปี ' + y : ''}<b>${plan.length}</b></div>
+    <div>รายการ Daily<b>${R.daily.length}</b></div>
+    <div>ไลน์<b>${esc([...new Set(plan.map(p => p.sheet).concat(R.daily.map(d => d.d.Line).filter(Boolean)))].join(', ') || '-')}</b></div></div>
+    <div class="muted" style="margin-top:6px">ตัวเลขแสดงตามที่บันทึกในชีต (ไม่คำนวณใหม่)</div></div>`);
+  // แผนผลิต
+  const bySheet = {}; plan.forEach(p => (bySheet[p.sheet] = bySheet[p.sheet] || []).push(p));
+  Object.keys(bySheet).forEach(sh => {
+    const cols = planCols((R.hdr || {})[sh] || {});
+    out.push(`<div class="card"><h2>📅 แผนผลิต ${esc(sh)} <span class="muted">${bySheet[sh].length} แถว</span></h2><div class="scroll"><table><tr><th>ปี</th><th>แถว</th>${cols.map(c => `<th>${esc(c.n)}</th>`).join('')}</tr>` +
+      bySheet[sh].map(p => `<tr><td>${p.y || ''}</td><td class="muted">${p.row}</td>${cols.map(c => `<td>${esc(p.a[c.i])}</td>`).join('')}</tr>`).join('') + '</table></div></div>');
+  });
+  if (!plan.length) out.push('<div class="card muted">ไม่พบ Lot นี้ในแผนผลิต' + (y ? ' ปี ' + y : '') + '</div>');
+  // Daily
+  const T = { Data_Spinning: '🏭 ตันผลิต (Daily · Final Production)', Data_BaleTransfer: '🚚 Bale Transfer', Data_PCK: '📦 PCK', Data_PCKCount: '🔢 PCK Count' };
+  Object.keys(T).forEach(sh => {
+    const rows = R.daily.filter(d => d.sheet === sh); if (!rows.length) return;
+    const keys = [...new Set(rows.flatMap(r => Object.keys(r.d)))].filter(k => !/^(RecordID|SetIndex|Lot|ID|Id)$/.test(k));
+    keys.sort((a, b) => (a === 'Date' ? -1 : b === 'Date' ? 1 : 0));
+    out.push(`<div class="card"><h2>${T[sh]} <span class="muted">${rows.length} รายการ</span></h2><div class="scroll"><table><tr>${keys.map(k => `<th>${esc(k)}</th>`).join('')}</tr>` +
+      rows.map(r => `<tr>${keys.map(k => `<td class="${typeof r.d[k] === 'number' ? 'n' : ''}">${f2(String(r.d[k] ?? '').slice(0, 10) === r.d[k] && k === 'Date' ? r.d[k] : r.d[k])}</td>`).join('')}</tr>`).join('') + '</table></div></div>');
+  });
+  if (!R.daily.length) out.push('<div class="card muted">ไม่พบ Lot นี้ใน Daily Report</div>');
+  document.getElementById('out').innerHTML = out.join('');
+}
+</script>
+</body>
+</html>
