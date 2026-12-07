@@ -20,7 +20,18 @@ async function post(fn, args) {
   const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: args || [], token }) });
   const j = await r.json(); if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result;
 }
-window.__wsPost = post;
+/* (7/12/2026) "ชีตอัปเดต" อ่านจากแคชใน Supabase (Apps Script ส่งทุก 5 นาที) — เร็วกว่า + ไม่กินโควตา · แคชเก่าเกิน 12 นาที → เรียก Apps Script ตามเดิม
+   ปิดได้: localStorage ws_cache_off = 1 */
+async function postFast(fn, args) {
+  if (fn === 'getSheetUpdates' && localStorage.getItem('ws_cache_off') !== '1') {
+    try {
+      const { data, error } = await sbc.rpc('ws_cache_get', { p_k: 'sheet_updates' });
+      if (!error && data && data.v && Date.now() - new Date(data.at).getTime() < 12 * 60000) return data.v;
+    } catch (e) { console.warn('ws cache:', e.message); }
+  }
+  return post(fn, args);
+}
+window.__wsPost = postFast;
 const SHIM = '(' + function (OLD) {
   function runner(ok, fail, uo) {
     return new Proxy({}, { get: function (_, name) {
