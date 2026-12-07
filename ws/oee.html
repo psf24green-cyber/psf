@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>📈 OEE Fiber Line PSF</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body{font-family:"Sarabun",system-ui,sans-serif;background:#f6f4ee;margin:0;color:#1f2937}
+  .wrap{max-width:1200px;margin:auto;padding:16px}
+  h1{font-size:20px;margin:0 0 4px}.sub{color:#6b7280;font-size:13px;margin-bottom:12px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;margin-bottom:12px}
+  h2{font-size:16px;margin:0 0 8px}select{padding:6px 10px;border:1px solid #d1d5db;border-radius:8px;font:inherit}
+  .lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+  .ln{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px;cursor:pointer}.ln.on{border-color:#4d6b3c;box-shadow:0 0 0 2px #4d6b3c33}
+  .ln .o{font-size:28px;font-weight:700}.ln .apq{display:flex;gap:10px;font-size:13px;color:#4b5563}
+  table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:5px 7px;border-bottom:1px solid #f1f1f1;white-space:nowrap}
+  th{background:#fafaf7;font-weight:600;text-align:left;position:sticky;top:0}td.n{text-align:right}
+  .scroll{overflow:auto;max-height:60vh}.muted{color:#6b7280;font-size:12.5px}.bad{color:#b91c1c}
+  .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;margin-top:4px}.lg i{display:inline-block;width:12px;height:3px;margin-right:4px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📈 OEE Fiber Line</h1>
+  <div class="sub">ข้อมูลจากชีต OEE_Fiber line (แท็บ FL1–FL5) · ค่า A / P / Q / OEE ราย Creel = ตามที่ชีตคำนวณ · สำเนาทุก 30 นาที</div>
+  <div class="card" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">เดือน <select id="mo"></select><span id="st" class="muted">กำลังโหลด…</span></div>
+  <div class="lines" id="lines"></div>
+  <div class="muted" style="margin:6px 0 12px">ค่าบนการ์ด = <b>ค่าเฉลี่ยของ Creel ในเดือนนั้น</b> (เฉลี่ยธรรมดา ไม่ถ่วงน้ำหนัก · ไม่นับแถวที่ OEE ว่าง/#DIV/0!) — ชีตไม่มีสรุปรายเดือน ค่านี้คำนวณในหน้าเว็บ</div>
+  <div class="card"><h2>OEE รายเดือน ย้อนหลัง 12 เดือน</h2><div id="chart"></div><div class="lg" id="lg"></div></div>
+  <div class="card"><h2 id="tt">ราย Creel</h2><div class="scroll" id="tbl"></div></div>
+</div>
+<script>
+const sbc = supabase.createClient('https://vjobjzbyagodjvazwlgt.supabase.co', 'sb_publishable_Jwyofot7LIHM6VpkhRY-6g_ic0DmA82');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const COL = { FL1: '#2f6b4f', FL2: '#2b6cb0', FL3: '#c05621', FL4: '#805ad5', FL5: '#b7791f' };
+const pct = s => { const m = String(s || '').match(/^(-?[\d.]+)%$/); return m ? +m[1] : null; };
+let D = {}, H = [], line = 'FL1';
+(async () => {
+  const { data: s } = await sbc.auth.getSession();
+  if (!s.session) { document.getElementById('st').innerHTML = 'ต้องเข้าสู่ระบบ Work Space ก่อน — <a href="./">เปิด Work Space</a>'; return; }
+  const { data, error } = await sbc.rpc('oee_rows');
+  if (error) { document.getElementById('st').textContent = 'ผิดพลาด: ' + error.message; return; }
+  Object.keys(data).sort().forEach(k => {
+    const [h, ...rows] = data[k]; H = h;
+    D[k] = rows.map(a => { let y = +a[1]; if (y > 2400) y -= 543; const m = +a[0];
+      return { a, ym: (y > 2000 && m >= 1 && m <= 12) ? y + '-' + String(m).padStart(2, '0') : '', A: pct(a[8]), Q: pct(a[13]), P: pct(a[17]), O: pct(a[18]) }; });
+  });
+  const yms = [...new Set(Object.values(D).flat().map(r => r.ym).filter(Boolean))].sort().reverse();
+  const TH = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const lab = ym => TH[+ym.slice(5)] + ' ' + ym.slice(0, 4);
+  document.getElementById('mo').innerHTML = yms.map(y => `<option value="${y}">${lab(y)}</option>`).join('');
+  document.getElementById('mo').onchange = draw;
+  document.getElementById('st').textContent = '';
+  window.lab = lab; window.yms = yms; draw();
+})();
+const avg = (rows, k) => { const v = rows.map(r => r[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const ok = r => r.O != null;
+const f = v => v == null ? '–' : v.toFixed(1) + '%';
+function draw() {
+  const ym = document.getElementById('mo').value;
+  document.getElementById('lines').innerHTML = Object.keys(D).map(k => {
+    const r = D[k].filter(x => x.ym === ym && ok(x));
+    return `<div class="ln ${k === line ? 'on' : ''}" onclick="line='${k}';draw()"><div style="color:${COL[k]};font-weight:600">${k} <span class="muted">${r.length} Creel</span></div>
+      <div class="o">${f(avg(r, 'O'))}</div><div class="apq"><span>A ${f(avg(r, 'A'))}</span><span>P ${f(avg(r, 'P'))}</span><span>Q ${f(avg(r, 'Q'))}</span></div></div>`;
+  }).join('');
+  // กราฟ
+  const ms = yms.slice(0, 12).reverse(), W = 1100, Hh = 220, L = 40, B = 24, x = i => L + i * (W - L - 10) / Math.max(1, ms.length - 1), y = v => 8 + (Hh - B - 8) * (1 - v / 100);
+  let svg = `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
+  [0, 25, 50, 75, 100].forEach(g => svg += `<line x1="${L}" x2="${W}" y1="${y(g)}" y2="${y(g)}" stroke="#eee"/><text x="${L - 6}" y="${y(g) + 4}" font-size="11" text-anchor="end" fill="#888">${g}%</text>`);
+  ms.forEach((m, i) => svg += `<text x="${x(i)}" y="${Hh - 6}" font-size="11" text-anchor="middle" fill="#888">${lab(m)}</text>`);
+  Object.keys(D).forEach(k => {
+    const pts = ms.map((m, i) => { const v = avg(D[k].filter(r => r.ym === m && ok(r)), 'O'); return v == null ? null : [x(i), y(Math.max(0, Math.min(100, v))), v]; });
+    let d = '', pen = false; pts.forEach(p => { if (!p) { pen = false; return; } d += (pen ? 'L' : 'M') + p[0] + ' ' + p[1]; pen = true; });
+    svg += `<path d="${d}" fill="none" stroke="${COL[k]}" stroke-width="${k === line ? 3 : 1.6}"/>` + pts.filter(Boolean).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${COL[k]}"><title>${k} ${p[2].toFixed(1)}%</title></circle>`).join('');
+  });
+  document.getElementById('chart').innerHTML = svg + '</svg>';
+  document.getElementById('lg').innerHTML = Object.keys(D).map(k => `<span><i style="background:${COL[k]}"></i>${k}</span>`).join('');
+  // ตาราง
+  const rows = D[line].filter(r => r.ym === ym), idx = [2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 8, 17, 13, 18, 19];
+  document.getElementById('tt').textContent = `ราย Creel · ${line} · ${lab(ym)} (${rows.length} แถว)`;
+  document.getElementById('tbl').innerHTML = '<table><tr>' + idx.map(i => `<th>${esc(String(H[i] || '').replace(/\n/g, ' '))}</th>`).join('') + '</tr>' +
+    rows.map(r => '<tr>' + idx.map(i => { const v = r.a[i] || ''; return `<td class="${/^[-\d.,%#]/.test(v) ? 'n' : ''} ${/^#/.test(v) ? 'bad' : ''}">${esc(v)}</td>`; }).join('') + '</tr>').join('') + '</table>';
+}
+</script>
+</body>
+</html>
