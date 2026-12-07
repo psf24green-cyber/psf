@@ -204,6 +204,46 @@ function accButton() {
 (async function () {
   try {
     await login();
+    if (/[?&]cmp=1\b/.test(location.search)) {   // หน้าทดสอบ: เทียบคำสั่งอ่าน Apps Script ↔ Supabase (อ่านอย่างเดียว)
+      document.body.innerHTML = '<div style="font:14px sans-serif;padding:16px;max-width:1100px;margin:auto"><h3>Daily: เทียบ Apps Script ↔ Supabase</h3><p id="cS">กำลังเตรียม…</p><textarea id="cO" style="width:100%;height:440px;font:12px monospace"></textarea><p><button id="cC" style="padding:8px 16px;font-size:15px">📋 คัดลอกผล</button></p></div>';
+      const O = document.getElementById('cO'), S = t => { document.getElementById('cS').textContent = t; }, out = [], J = x => String(JSON.stringify(x));
+      document.getElementById('cC').onclick = () => { O.select(); try { navigator.clipboard.writeText(O.value); } catch (e) { document.execCommand('copy'); } S('คัดลอกแล้ว ✓ วางในแชตได้เลย'); };
+      const TO = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('หมดเวลา ' + ms / 1000 + ' วิ')), ms))]);
+      const bridge = (fn, args) => fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) }).then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || 'ผิดพลาด'); return j.result; });
+      const rpc = (name, body) => Promise.resolve(window.__dprToken()).then(tok => fetch(SB.url + '/rest/v1/rpc/' + name, { method: 'POST', headers: { apikey: SB.key, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).then(r => r.json().then(j => { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ('Supabase ' + r.status)); return j; }));
+      try {
+        const src = await (await fetch('read2.js', { cache: 'no-cache' })).text(); (0, eval)(src);
+        const R2 = window.DPR_READ2(rpc, bridge);
+        const tz = d => { const x = new Date(Date.now() - d * 86400000 + 7 * 3600000); return x.toISOString().slice(0, 10); };
+        const D = tz(1), D0 = tz(7), M = D.slice(0, 7);
+        const cases = [
+          ['getLineOptions', []], ['getKnownReporters', []], ['getMonthActivityDays', ['daily', M, '']], ['getMonthCompleteness', [M]],
+          ['getRecordsForDate', ['PSF3', D]], ['getHistoryRows', ['', D0, D, false]], ['getProductionTonsForDate', [D]],
+          ['getPckLineSummary', [D]], ['getPckLineLotSummary', [D]], ['getPckHistory', ['', D0, D]], ['getLineBaseline', ['PSF3', D]],
+          ['getOtMonthlyTotal', ['PSF3', D]], ['getMainOperativeMaterialFields', ['PSF3', D]], ['getBaleTransferGradeToday', ['PSF3', D]],
+          ['getFullReportConfig', ['PSF3']], ['getFullReportExtra', ['PSF3', D]], ['getFullReportMaterials', ['PSF3', D]], ['getFrThroughputExtra', ['PSF3']],
+          ['getFrWipMonthStartLines', ['PSF3']], ['getFrOperativeMaterialByGroup', ['PSF3', D]], ['getFrGroupProduction', ['PSF3', D]], ['getFrMaterialMonthStart', ['PSF3', M]],
+          ['getFrMaterialCategoryMap', ['PSF3', M]], ['getFrProcLineNos', ['PSF3', D]], ['getFrHistory', ['PSF3', D0, D]], ['getMonthlySummaryReport', [M, ['PSF3']]],
+          ['getEnergyHistoryDates', [D0, D]], ['getEnergyByDate', [D]], ['getEnergyReport', [D0, D]], ['getDataCheck', [D0, D, true]]
+        ];
+        // getRecordFull ต้องใช้ recordId จริง
+        try { const recs = await TO(bridge('getRecordsForDate', ['PSF3', D]), 90000); if (recs && recs[0]) cases.push(['getRecordFull', ['PSF3', recs[0].recordId]]); } catch (e) {}
+        for (const [fn, args] of cases) {
+          if (!R2[fn]) { out.push(fn + ' → (ยังไม่มีใน read2)'); continue; }
+          S('กำลังเทียบ ' + fn + ' …');
+          const t0 = Date.now(); let a, b, e1 = '', e2 = '';
+          try { a = await TO(bridge(fn, args), 120000); } catch (e) { e1 = e.message; }
+          const t1 = Date.now();
+          try { b = await TO(Promise.resolve(R2[fn].apply(null, args)), 60000); } catch (e) { e2 = e.message; }
+          const t2 = Date.now(), sa = J(a), sb = J(b);
+          let d = ''; if (sa !== sb) { let i = 0; while (i < sa.length && sa[i] === sb[i]) i++; d = ' @' + i + ' GS:' + sa.slice(Math.max(0, i - 50), i + 70) + ' || SB:' + sb.slice(Math.max(0, i - 50), i + 70); }
+          out.push(fn + ' ' + J(args).slice(0, 50) + ' → ' + (sa === sb ? 'SAME' : 'DIFF') + ' gs=' + (t1 - t0) + 'ms sb=' + (t2 - t1) + 'ms len=' + sa.length + (e1 ? ' E1:' + e1 : '') + (e2 ? ' E2:' + e2 : '') + d);
+          O.value = out.join('\n');
+        }
+        S('เสร็จแล้ว — กดคัดลอก แล้ววางในแชต Claude');
+      } catch (e) { out.push('ERROR ' + e.message); O.value = out.join('\n'); S('ผิดพลาด: ' + e.message + ' — กดคัดลอกแล้ววางในแชต'); }
+      return;
+    }
     document.getElementById('ldm').textContent = 'โหลดหน้าจอจาก Apps Script…';
     const r = await fetch(EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'getOfflineShell', args: [] }) });
     const j = await r.json();
