@@ -209,8 +209,37 @@ function accButton() {
     const inject = '<script>' + SHIM + '<\/script>';
     /* (7/12/2026) Chrome เติมรหัสพนักงานที่จำไว้ลงช่องค้นหาเอง → ปิด autofill + ล้างค่าที่เป็นตัวเลข 6 หลักตอนเปิดหน้า */
     const noFill = '<script>(function(){function f(){document.querySelectorAll("input:not([type=password])").forEach(function(i){if(i.type==="search"||/ค้น|search/i.test(i.placeholder||"")||/search/i.test(i.id||"")){i.setAttribute("autocomplete","off");if(/^\\d{6}$/.test(i.value)){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));}}});}document.addEventListener("DOMContentLoaded",f);[300,1200,3000].forEach(function(t){setTimeout(f,t);});})();<\/script>';
+    /* (7/12/2026) 👥 การ์ด "อัตรากำลังวันนี้" (HRMS → Supabase ws_cache 'hr_today') วางใต้แถบทักทายหน้าแรก */
+    const hrCard = '<script>(' + function () {
+      var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      function put(v) {
+        if (document.getElementById('hrToday')) return true;
+        var hero = [].slice.call(document.querySelectorAll('div,section')).filter(function (e) { return /สวัสดี/.test(e.textContent || '') && e.textContent.length < 400 && e.offsetHeight > 80; }).pop();
+        if (!hero) return false;
+        var c = document.createElement('div'); c.id = 'hrToday';
+        c.style.cssText = 'background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:12px 0;font-size:13.5px';
+        var box = function (t, n, bg, fg) { return '<div style="background:' + bg + ';border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:' + fg + '">' + t + '</div><div style="font-size:22px;font-weight:700;color:' + fg + '">' + n + '</div></div>'; };
+        var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>👥 อัตรากำลังวันนี้ <span style="font-weight:400;color:#6b7280;font-size:12px">ผัง TPC_PSF · ' + E(v.at) + '</span></b>' +
+          '<a href="https://script.google.com/macros/s/AKfycbyimBnV0WxVBZ80woFMYSPpAxcwL1FmeQ6a3M7wj2R4LUjzmqDvjX5kBUkjCXAViX0O/exec?page=org" target="_blank" style="font-size:12.5px">เปิดผัง ↗</a></div>';
+        if (!v.vac && !v.off && !v.wait) h += '<div style="margin-top:8px">✅ ครบทุกกะ (' + v.have + '/' + v.tot + ')</div>';
+        else {
+          h += '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0">' + box('มีคน / อัตรา', v.have + '/' + v.tot, '#f3f4f6', '#111827') + box('อัตราว่าง', v.vac, '#fdecec', '#b42318') +
+            box('ลา/หยุดวันนี้', v.off, '#fef3c7', '#92400e') + box('รอจัดผัง', v.wait, '#f3f4f6', '#111827') + '</div>';
+          h += '<table style="width:100%;border-collapse:collapse"><tr style="color:#6b7280"><td style="padding:3px 4px">ส่วนงาน · กะ</td><td>ว่าง</td><td>ลาวันนี้</td></tr>' + (v.rows || []).map(function (r) {
+            var cnt = {}; r.vac.forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; });
+            return '<tr style="border-top:1px solid #f1f1f1"><td style="padding:4px;white-space:nowrap">' + E(r.g) + '</td><td style="color:#b42318">' + (Object.keys(cnt).map(function (k) { return E(k) + (cnt[k] > 1 ? ' ×' + cnt[k] : ''); }).join(', ') || '—') + '</td><td>' + (E(r.off.join(', ')) || '—') + '</td></tr>'; }).join('') + '</table>';
+        }
+        c.innerHTML = h; hero.parentNode.insertBefore(c, hero.nextSibling); return true;
+      }
+      var V = null, n = 0;
+      function tick() { if (V && !put(V) && n++ < 40) setTimeout(tick, 500); }
+      function go() { try { sbc.rpc('ws_cache_get', { p_k: 'hr_today' }).then(function (r) { if (r.data && r.data.v) { V = r.data.v; tick(); } }); } catch (e) {} }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+      /* กลับมาหน้าแรกอีกครั้ง (SPA) → วางใหม่ */
+      setInterval(function () { if (V && !document.getElementById('hrToday')) put(V); }, 2000);
+    } + ')()<\/script>';
     html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + inject) : inject + html;
-    { const k = html.toLowerCase().lastIndexOf('</body>'); html = k >= 0 ? html.slice(0, k) + noFill + html.slice(k) : html + noFill; } /* ใส่ก่อน </body> ตัวสุดท้าย — ตัวแรกอาจอยู่ในสตริงของสคริปต์ (หน้าพิมพ์) */
+    { const k = html.toLowerCase().lastIndexOf('</body>'); html = k >= 0 ? html.slice(0, k) + noFill + hrCard + html.slice(k) : html + noFill + hrCard; } /* ใส่ก่อน </body> ตัวสุดท้าย — ตัวแรกอาจอยู่ในสตริงของสคริปต์ (หน้าพิมพ์) */
     document.open(); document.write(html); document.close();
     setTimeout(accButton, 800);
     /* กันพลาด: ถ้ายังไม่ได้บัตรผ่าน ลองขออีกครั้งหลังหน้าโหลด แล้ววาดปุ่ม "เข้าระบบ PSF" ใหม่ */
