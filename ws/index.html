@@ -217,7 +217,7 @@ function accButton() {
         var hero = [].slice.call(document.querySelectorAll('div,section')).filter(function (e) { return /สวัสดี/.test(e.textContent || '') && e.textContent.length < 400 && e.offsetHeight > 80; }).pop();
         if (!hero) return false;
         var c = document.createElement('div'); c.id = 'hrToday';
-        c.style.cssText = 'background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:12px 0;font-size:13.5px';
+        c.style.cssText = 'background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin:12px 0;font-size:13.5px;grid-column:1 / -1';
         var box = function (t, n, bg, fg) { return '<div style="background:' + bg + ';border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:' + fg + '">' + t + '</div><div style="font-size:22px;font-weight:700;color:' + fg + '">' + n + '</div></div>'; };
         var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>👥 อัตรากำลังวันนี้ <span style="font-weight:400;color:#6b7280;font-size:12px">ผัง TPC_PSF · ' + E(v.at) + '</span></b>' +
           '<a href="https://script.google.com/macros/s/AKfycbyimBnV0WxVBZ80woFMYSPpAxcwL1FmeQ6a3M7wj2R4LUjzmqDvjX5kBUkjCXAViX0O/exec?page=org" target="_blank" style="font-size:12.5px">เปิดผัง ↗</a></div>';
@@ -229,7 +229,7 @@ function accButton() {
             var cnt = {}; r.vac.forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; });
             return '<tr style="border-top:1px solid #f1f1f1"><td style="padding:4px;white-space:nowrap">' + E(r.g) + '</td><td style="color:#b42318">' + (Object.keys(cnt).map(function (k) { return E(k) + (cnt[k] > 1 ? ' ×' + cnt[k] : ''); }).join(', ') || '—') + '</td><td>' + (E(r.off.join(', ')) || '—') + '</td></tr>'; }).join('') + '</table>';
         }
-        c.innerHTML = h; hero.parentNode.insertBefore(c, hero.nextSibling); return true;
+        c.innerHTML = h; var row = hero.parentNode; if (row && row.parentNode && getComputedStyle(row).display.indexOf('grid') < 0) { row.parentNode.insertBefore(c, row.nextSibling); } else hero.parentNode.insertBefore(c, hero.nextSibling); return true;
       }
       var V = null, n = 0;
       function tick() { if (V && !put(V) && n++ < 40) setTimeout(tick, 500); }
