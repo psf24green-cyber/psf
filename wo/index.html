@@ -609,5 +609,9 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-h]')
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 run(start);
 </script>
+<script>/* (8/12/2026) แจ้งสถานะ "ใช้งานอยู่" ให้ศูนย์กลาง Work Space (?page=ping) — ไม่เกิน 1 ครั้ง/30 นาที */
+(function(){try{var k='wo_ws_ping',t=+localStorage.getItem(k)||0;if(Date.now()-t<1800000)return;localStorage.setItem(k,Date.now());}catch(e){}
+new Image().src='https://script.google.com/macros/s/AKfycbxOGFPpWOQWvqhVwBQfn_YV0YbbRW0vkzzNZYnQmQ4eS1JfZA7Iju2W-UDsKzfoD0hAJw/exec?page=ping&n='+encodeURIComponent('ใบสั่งงานผลิต PSF')+'&v=github&_='+Date.now();})();
+</script>
 </body>
 </html>
